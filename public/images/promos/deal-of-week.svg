@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="640" viewBox="0 0 800 640" fill="none">
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="800" y2="640" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#F1F5F9"/>
+      <stop offset="100%" stop-color="#E2E8F0"/>
+    </linearGradient>
+  </defs>
+  <rect width="800" height="640" fill="url(#g)"/>
+  <circle cx="800" cy="0" r="640" fill="#0F172A" fill-opacity="0.04"/>
+  <text x="50%" y="48%" dominant-baseline="middle" text-anchor="middle" fill="#0F172A" fill-opacity="0.55" font-family="system-ui, -apple-system, sans-serif" font-size="22" font-weight="600" letter-spacing="2">DEAL OF THE WEEK</text>
+  <text x="50%" y="56%" dominant-baseline="middle" text-anchor="middle" fill="#0F172A" fill-opacity="0.35" font-family="system-ui, -apple-system, sans-serif" font-size="13" letter-spacing="1">CHECKERED PIQUE POLO</text>
+</svg>

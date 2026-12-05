@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="720" viewBox="0 0 1200 720" fill="none">
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="1200" y2="720" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#DDD6CE"/>
+      <stop offset="100%" stop-color="#C2B9AF"/>
+    </linearGradient>
+  </defs>
+  <rect width="1200" height="720" fill="url(#g)"/>
+  <circle cx="1200" cy="0" r="720" fill="#292524" fill-opacity="0.04"/>
+  <text x="50%" y="48%" dominant-baseline="middle" text-anchor="middle" fill="#292524" fill-opacity="0.55" font-family="system-ui, -apple-system, sans-serif" font-size="22" font-weight="600" letter-spacing="2">LIMITED CAPSULE</text>
+  <text x="50%" y="56%" dominant-baseline="middle" text-anchor="middle" fill="#292524" fill-opacity="0.35" font-family="system-ui, -apple-system, sans-serif" font-size="13" letter-spacing="1">TAILORED OUTERWEAR</text>
+</svg>

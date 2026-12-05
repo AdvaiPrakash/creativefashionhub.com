@@ -1,0 +1,116 @@
+@import 'tailwindcss';
+
+@source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
+@source '../../storage/framework/views/*.php';
+@source '../views/**/*.blade.php';
+
+@theme {
+    --font-sans: 'Jost', 'Anek Malayalam', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
+        'Segoe UI Symbol', 'Noto Color Emoji';
+    --font-display: 'Jost', 'Anek Malayalam', ui-sans-serif, system-ui, sans-serif;
+
+    --text-xs: 0.8125rem;
+    --text-sm: 0.9375rem;
+    --text-base: 1.0625rem;
+    --text-lg: 1.1875rem;
+    --text-xl: 1.3125rem;
+    --text-2xl: 1.5625rem;
+    --text-3xl: 1.9375rem;
+    --text-4xl: 2.3125rem;
+
+    --color-canvas: #ffffff;
+    --color-surface: #f7f7f7;
+    --color-surface-alt: #f3f4f6;
+    --color-ink: #111111;
+    --color-ink-muted: #666666;
+    --color-ink-subtle: #999999;
+    --color-border: #e5e7eb;
+    --color-dark-bar: #000000;
+    --color-dark-footer: #111111;
+    --color-accent-red: #dc2626;
+    --color-accent-green: #16a34a;
+    --color-accent-gold: #f59e0b;
+    --color-coupon-bg: #fdf1ef;
+    --color-highlight-yellow: #fde047;
+}
+
+@layer base {
+    html {
+        scroll-behavior: auto;
+        color: var(--color-ink);
+        background-color: var(--color-canvas);
+        font-family: var(--font-sans);
+        -webkit-font-smoothing: antialiased;
+    }
+
+    h1, h2, h3, h4, .font-display {
+        font-family: var(--font-display);
+    }
+}
+
+@media (min-width: 1024px) {
+    :root {
+        --text-xs: 0.9375rem;
+        --text-sm: 1.0625rem;
+    }
+}
+
+html[lang="ml"] {
+    --font-sans: 'Anek Malayalam', 'Jost', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
+        'Segoe UI Symbol', 'Noto Color Emoji';
+    --font-display: 'Anek Malayalam', 'Jost', ui-sans-serif, system-ui, sans-serif;
+}
+
+/* Scroll reveal component */
+[data-reveal] {
+    opacity: 0;
+    transform: translateY(18px);
+    transition: opacity 0.6s cubic-bezier(0.22, 1, 0.36, 1),
+                transform 0.6s cubic-bezier(0.22, 1, 0.36, 1);
+    will-change: opacity, transform;
+}
+
+[data-reveal].is-revealed {
+    opacity: 1;
+    transform: translateY(0);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    [data-reveal] {
+        opacity: 1 !important;
+        transform: none !important;
+        transition: none !important;
+    }
+
+    .brand-marquee-track {
+        animation: none !important;
+    }
+}
+
+@keyframes brand-marquee {
+    0% {
+        transform: translate3d(0, 0, 0);
+    }
+    100% {
+        transform: translate3d(-50%, 0, 0);
+    }
+}
+
+.brand-marquee-track {
+    display: flex;
+    width: max-content;
+    animation: brand-marquee 32s linear infinite;
+}
+
+.brand-marquee-track:hover {
+    animation-play-state: paused;
+}
+
+.no-scrollbar {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+    display: none;
+}

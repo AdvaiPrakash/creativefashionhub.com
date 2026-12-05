@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="540" height="720" viewBox="0 0 540 720" fill="none">
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="540" y2="720" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#F3F4F6"/>
+      <stop offset="100%" stop-color="#E5E7EB"/>
+    </linearGradient>
+  </defs>
+  <rect width="540" height="720" fill="url(#g)"/>
+  <circle cx="540" cy="0" r="720" fill="#111111" fill-opacity="0.04"/>
+  <text x="50%" y="48%" dominant-baseline="middle" text-anchor="middle" fill="#111111" fill-opacity="0.55" font-family="system-ui, -apple-system, sans-serif" font-size="22" font-weight="600" letter-spacing="2">SWEATPANTS</text>
+  <text x="50%" y="56%" dominant-baseline="middle" text-anchor="middle" fill="#111111" fill-opacity="0.35" font-family="system-ui, -apple-system, sans-serif" font-size="13" letter-spacing="1">BLACK FLEECE</text>
+</svg>
