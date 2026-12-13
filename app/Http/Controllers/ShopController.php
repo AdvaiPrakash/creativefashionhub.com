@@ -7,6 +7,7 @@ use App\Models\Product;
 use App\Support\StorefrontContent;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\View\View;
 
 class ShopController extends Controller
@@ -16,6 +17,8 @@ class ShopController extends Controller
         $content = StorefrontContent::load();
 
         $query = Product::with('category');
+        $activeCategory = null;
+        $activeParentCategory = null;
 
         if ($search = trim((string) $request->query('q', ''))) {
             $query->where(function ($q) use ($search) {
@@ -28,15 +31,35 @@ class ShopController extends Controller
         }
 
         if ($categorySlug = $request->query('category')) {
-            $category = Category::with('children')->where('slug', $categorySlug)->first();
+            $category = Category::with(['children', 'parent'])->where('slug', $categorySlug)->first();
             if ($category) {
-                $catIds = $category->children->pluck('id')->push($category->id)->all();
-                $query->whereIn('category_id', $catIds);
+                $activeCategory = $category;
+                if ($category->parent_id) {
+                    $activeParentCategory = $category->parent;
+                    $query->where(function ($q) use ($category) {
+                        $q->where('category_id', $category->id)
+                            ->orWhere(function ($subQ) use ($category) {
+                                $subQ->where('category_id', $category->parent_id)
+                                    ->where('subcategory', $category->name);
+                            });
+                    });
+                } else {
+                    $activeParentCategory = $category;
+                    $catIds = $category->children->pluck('id')->push($category->id)->all();
+                    $query->whereIn('category_id', $catIds);
+                }
             }
         }
 
         if ($subcategory = $request->query('subcategory')) {
             $query->where('subcategory', $subcategory);
+            if (!$activeCategory || !$activeCategory->parent_id) {
+                $subModel = Category::with('parent')->where('name', $subcategory)->whereNotNull('parent_id')->first();
+                if ($subModel) {
+                    $activeCategory = $subModel;
+                    $activeParentCategory = $subModel->parent;
+                }
+            }
         }
 
         if ($gender = $request->query('gender')) {
@@ -84,28 +107,38 @@ class ShopController extends Controller
 
         $products = $query->paginate(12)->withQueryString();
 
-        $categories = Category::with('children')
-            ->whereNull('parent_id')
-            ->orderBy('sort_order')
-            ->get();
-
-        $subcategories = Product::whereNotNull('subcategory')
-            ->distinct()
-            ->pluck('subcategory')
-            ->sort()
-            ->values();
-
-        $brands = Product::distinct()->pluck('brand')->filter()->sort()->values();
-
         if ($request->boolean('partial') || $request->expectsJson()) {
+            $isMl = app()->getLocale() === 'ml';
+            $heading = $search
+                ? ($isMl ? "തിരയൽ ഫലങ്ങൾ: \"{$search}\"" : "Search Results for \"{$search}\"")
+                : ($activeCategory ? $activeCategory->localizedName() : ($isMl ? 'എല്ലാ ഉൽപ്പന്നങ്ങളും' : 'All Products'));
+
             return response()->json([
                 'html' => view('shop.partials.grid', [
                     'products' => $products,
                     'content' => $content,
+                    'activeCategory' => $activeCategory,
                 ])->render(),
                 'total' => $products->total(),
+                'heading' => $heading,
             ]);
         }
+
+        $categories = Category::sidebarTree();
+
+        $subcategories = collect(Cache::remember('cfh.shop_subcategories_v2', 600, fn () => Product::whereNotNull('subcategory')
+            ->distinct()
+            ->pluck('subcategory')
+            ->sort()
+            ->values()
+            ->all()));
+
+        $brands = collect(Cache::remember('cfh.shop_brands_v2', 600, fn () => Product::distinct()
+            ->pluck('brand')
+            ->filter()
+            ->sort()
+            ->values()
+            ->all()));
 
         return view('shop.index', [
             'content' => $content,
@@ -114,13 +147,28 @@ class ShopController extends Controller
             'subcategories' => $subcategories,
             'brands' => $brands,
             'sizes' => ['XS', 'S', 'M', 'L', 'XL', 'XXL'],
+            'activeCategory' => $activeCategory,
+            'activeParentCategory' => $activeParentCategory,
         ]);
     }
 
-    public function show(string $slug): View
+    public function show(Request $request, string $slug): View
     {
         $content = StorefrontContent::load();
-        $product = Product::with('category')->where('slug', $slug)->firstOrFail();
+        $product = Product::with('category.parent')->where('slug', $slug)->firstOrFail();
+
+        $activeCategory = null;
+        $activeParentCategory = null;
+
+        if ($categorySlug = $request->query('category')) {
+            $activeCategory = Category::with('parent')->where('slug', $categorySlug)->first();
+        }
+        if (!$activeCategory) {
+            $activeCategory = $product->category;
+        }
+        if ($activeCategory) {
+            $activeParentCategory = $activeCategory->parent_id ? $activeCategory->parent : $activeCategory;
+        }
 
         $related = Product::where('id', '!=', $product->id)
             ->where(function ($q) use ($product) {
@@ -134,6 +182,8 @@ class ShopController extends Controller
             'content' => $content,
             'product' => $product,
             'related' => $related,
+            'activeCategory' => $activeCategory,
+            'activeParentCategory' => $activeParentCategory,
         ]);
     }
 }

@@ -2,9 +2,15 @@
 
 namespace App\Http\Middleware;
 
+use App\Models\Category;
+use App\Support\CartService;
 use App\Support\StorefrontContent;
+use App\Support\WishlistService;
 use Closure;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\View;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -17,8 +23,6 @@ class SetLocale
         if ($request->isMethod('GET') && in_array($requestedLang, ['en', 'ml'], true)) {
             $request->session()->put('cfh_lang', $requestedLang);
 
-            // Redirect to the exact same path & remaining query params (without ?lang=)
-            // so browser Back/Forward and refreshes never revert or mis-redirect.
             $query = $request->query();
             unset($query['lang']);
             $targetUrl = $request->url() . (count($query) > 0 ? '?' . http_build_query($query) : '');
@@ -31,15 +35,35 @@ class SetLocale
 
         app()->setLocale($lang);
 
-        // Share localized storefront content and cart summary across all views
-        $cart = $request->session()->get('cart', []);
-        $cartCount = array_sum(array_column($cart, 'quantity'));
-        $cartTotal = array_sum(array_map(fn ($item) => ($item['unit_price'] + ($item['customization_fee'] ?? 0)) * $item['quantity'], $cart));
+        // Skip heavy view-sharing queries on JSON/AJAX API requests
+        if (!$request->expectsJson() && !$request->boolean('partial')) {
+            $cart = CartService::getCart($request);
+            $cartSummary = CartService::summary($cart);
+            $wishlistIds = WishlistService::getProductIds($request);
 
-        View::share('sharedContent', StorefrontContent::load($lang));
-        View::share('cartCount', $cartCount);
-        View::share('cartTotal', $cartTotal);
+            $sidebarCategories = Schema::hasTable('categories')
+                ? Category::sidebarTree()
+                : collect();
 
-        return $next($request);
+            $showEntryModal = !Auth::check()
+                && !$request->session()->get('cfh_entry_dismissed', false)
+                && !$request->session()->get('cfh_guest_mode', false);
+
+            View::share('sharedContent', StorefrontContent::load($lang));
+            View::share('sidebarCategories', $sidebarCategories);
+            View::share('cartCount', $cartSummary['count']);
+            View::share('cartTotal', $cartSummary['subtotal']);
+            View::share('wishlistIds', $wishlistIds);
+            View::share('wishlistCount', count($wishlistIds));
+            View::share('showEntryModal', $showEntryModal);
+        }
+
+        $response = $next($request);
+
+        if ($request->is('account*', 'cart*', 'checkout*', 'wishlist*', 'auth*')) {
+            $response->headers->set('Cache-Control', 'no-store, no-cache, must-revalidate, private');
+        }
+
+        return $response;
     }
 }

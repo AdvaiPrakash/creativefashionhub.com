@@ -13,6 +13,11 @@
                 {{ session('cart_success') }}
             </div>
         @endif
+        @if (session('cart_error'))
+            <div class="mt-5 border border-accent-red bg-coupon-bg px-4 py-3 text-xs font-medium text-accent-red">
+                {{ session('cart_error') }}
+            </div>
+        @endif
 
         @if (empty($cart))
             <div class="mt-8 border border-border bg-surface/50 px-6 py-16 text-center">
@@ -84,15 +89,36 @@
                                 @endif
 
                                 <div class="mt-3 flex flex-wrap items-center gap-4">
-                                    <form action="{{ route('cart.update') }}" method="POST" class="flex items-center gap-2">
-                                        @csrf
-                                        <input type="hidden" name="line_key" value="{{ $item['line_key'] }}">
-                                        <label class="text-xs text-ink-muted">{{ $isMl ? 'എണ്ണം:' : 'Qty:' }}</label>
-                                        <input type="number" name="quantity" min="1" max="20" value="{{ $item['quantity'] }}" class="w-14 border border-border px-2 py-1 text-xs text-ink">
-                                        <button type="submit" class="border border-border px-2.5 py-1 text-xs font-medium text-ink hover:border-ink cursor-pointer">
-                                            {{ $isMl ? 'അപ്ഡേറ്റ്' : 'Update' }}
-                                        </button>
-                                    </form>
+                                    @if (!($item['in_stock'] ?? true))
+                                        <span class="bg-coupon-bg px-2.5 py-1 text-[11px] font-semibold text-accent-red">
+                                            {{ $isMl ? 'സ്റ്റോക്കില്ല' : 'Out of Stock — please remove' }}
+                                        </span>
+                                    @else
+                                        <form action="{{ route('cart.update') }}" method="POST" class="flex items-center gap-1.5" data-cart-qty-form>
+                                            @csrf
+                                            <input type="hidden" name="line_key" value="{{ $item['line_key'] }}">
+                                            <span class="mr-1 text-xs text-ink-muted">{{ $isMl ? 'എണ്ണം:' : 'Qty:' }}</span>
+                                            <button
+                                                type="submit"
+                                                name="quantity"
+                                                value="{{ max(1, $item['quantity'] - 1) }}"
+                                                @disabled($item['quantity'] <= 1)
+                                                aria-label="Decrease quantity"
+                                                class="flex h-7 w-7 items-center justify-center border border-border bg-canvas text-xs font-semibold text-ink transition hover:border-ink disabled:opacity-40 cursor-pointer"
+                                            >−</button>
+                                            <span class="flex h-7 min-w-[32px] items-center justify-center border border-border bg-surface px-2 text-xs font-semibold text-ink">
+                                                {{ $item['quantity'] }}
+                                            </span>
+                                            <button
+                                                type="submit"
+                                                name="quantity"
+                                                value="{{ min(20, $item['stock'] ?? 20, $item['quantity'] + 1) }}"
+                                                @disabled($item['quantity'] >= min(20, $item['stock'] ?? 20))
+                                                aria-label="Increase quantity"
+                                                class="flex h-7 w-7 items-center justify-center border border-border bg-canvas text-xs font-semibold text-ink transition hover:border-ink disabled:opacity-40 cursor-pointer"
+                                            >+</button>
+                                        </form>
+                                    @endif
 
                                     <form action="{{ route('cart.remove') }}" method="POST">
                                         @csrf

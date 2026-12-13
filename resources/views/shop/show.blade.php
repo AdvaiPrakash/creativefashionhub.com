@@ -4,12 +4,16 @@
     <section class="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8 lg:py-12">
         {{-- Breadcrumb --}}
         <nav class="mb-6 text-[14px] text-ink-muted">
-            <a href="{{ route('landing.index') }}" class="hover:text-ink">{{ $isMl ? 'ഹോം' : 'Home' }}</a>
+            <a href="{{ route('landing.index') }}" class="hover:text-accent-red">{{ $isMl ? 'ഹോം' : 'Home' }}</a>
             <span class="mx-1.5">/</span>
-            <a href="{{ route('shop.index') }}" class="hover:text-ink">{{ $isMl ? 'ഷോപ്പ്' : 'Shop' }}</a>
-            @if ($product->category)
+            <a href="{{ route('shop.index') }}" class="hover:text-accent-red">{{ $isMl ? 'ഷോപ്പ്' : 'Shop' }}</a>
+            @if (!empty($activeParentCategory) && (!isset($activeCategory) || $activeParentCategory->id !== $activeCategory->id))
                 <span class="mx-1.5">/</span>
-                <a href="{{ route('shop.index', ['category' => $product->category->slug]) }}" class="hover:text-ink">{{ $product->category->localizedName() }}</a>
+                <a href="{{ route('shop.index', ['category' => $activeParentCategory->slug]) }}" class="hover:text-accent-red">{{ $activeParentCategory->localizedName() }}</a>
+            @endif
+            @if (!empty($activeCategory))
+                <span class="mx-1.5">/</span>
+                <a href="{{ route('shop.index', ['category' => $activeCategory->slug]) }}" class="hover:text-accent-red">{{ $activeCategory->localizedName() }}</a>
             @endif
             <span class="mx-1.5">/</span>
             <span class="text-ink">{{ $product->localizedName() }}</span>
@@ -18,7 +22,7 @@
         <div class="grid grid-cols-1 gap-8 lg:grid-cols-2 lg:gap-12">
             {{-- Product Image --}}
             <div class="relative aspect-[3/4] overflow-hidden bg-surface">
-                <img src="{{ $product->image }}" alt="{{ $product->localizedName() }}" class="h-full w-full object-cover">
+                <x-picture :src="$product->image" :alt="$product->localizedName()" :eager="true" sizes="(max-width: 640px) 480px, 700px" class="h-full w-full object-cover" />
                 @if ($product->discount_label)
                     <span class="absolute top-4 left-4 bg-white px-2.5 py-1 text-xs font-semibold text-accent-green shadow-xs">
                         {{ $product->discount_label }}
@@ -87,21 +91,44 @@
                     </div>
 
                     <div class="flex flex-col gap-3 sm:flex-row">
+                        @if ($product->in_stock && $product->stock > 0)
+                            <button
+                                type="submit"
+                                name="action"
+                                value="cart"
+                                class="flex-1 border border-ink bg-canvas py-3 text-xs font-semibold text-ink transition hover:bg-ink hover:text-white cursor-pointer"
+                            >
+                                {{ $isMl ? 'കാർട്ടിലേക്ക് ചേർക്കൂ' : 'Add to Cart' }}
+                            </button>
+                            <button
+                                type="submit"
+                                name="action"
+                                value="buy_now"
+                                class="flex-1 border border-ink bg-ink py-3 text-xs font-semibold text-white transition hover:bg-ink/90 cursor-pointer"
+                            >
+                                {{ $content['UI']['quick_add'] ?? 'Quick Buy' }}
+                            </button>
+                        @else
+                            <button
+                                type="button"
+                                disabled
+                                class="flex-1 cursor-not-allowed border border-border bg-surface py-3 text-xs font-semibold text-ink-muted"
+                            >
+                                {{ $isMl ? 'സ്റ്റോക്കില്ല' : 'Out of Stock' }}
+                            </button>
+                        @endif
+
+                        @php($isWishlisted = in_array($product->id, $wishlistIds ?? [], true))
                         <button
-                            type="submit"
-                            name="action"
-                            value="cart"
-                            class="flex-1 border border-ink bg-canvas py-3 text-xs font-semibold text-ink transition hover:bg-ink hover:text-white cursor-pointer"
+                            type="button"
+                            data-wishlist-toggle
+                            data-product-id="{{ $product->id }}"
+                            aria-pressed="{{ $isWishlisted ? 'true' : 'false' }}"
+                            aria-label="{{ $isWishlisted ? 'Remove from wishlist' : 'Add to wishlist' }}"
+                            class="inline-flex items-center justify-center gap-2 border px-4 py-3 text-xs font-semibold transition cursor-pointer {{ $isWishlisted ? 'border-accent-red text-accent-red bg-surface' : 'border-border text-ink hover:border-accent-red hover:text-accent-red' }}"
                         >
-                            {{ $isMl ? 'കാർട്ടിലേക്ക് ചേർക്കൂ' : 'Add to Cart' }}
-                        </button>
-                        <button
-                            type="submit"
-                            name="action"
-                            value="buy_now"
-                            class="flex-1 border border-ink bg-ink py-3 text-xs font-semibold text-white transition hover:bg-ink/90 cursor-pointer"
-                        >
-                            {{ $content['UI']['quick_add'] ?? 'Quick Buy' }}
+                            <svg class="h-4 w-4" fill="{{ $isWishlisted ? 'currentColor' : 'none' }}" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>
+                            <span>{{ $isWishlisted ? ($isMl ? 'വിഷ്‌ലിസ്റ്റിൽ' : 'Saved') : ($isMl ? 'സേവ്' : 'Wishlist') }}</span>
                         </button>
                     </div>
                 </form>

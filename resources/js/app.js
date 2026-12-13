@@ -1,22 +1,33 @@
-import Lenis from 'lenis';
-
 document.addEventListener('DOMContentLoaded', () => {
     const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
 
-    // 1. Smooth inertia scrolling (Lenis)
-    if (!prefersReducedMotion) {
-        const lenis = new Lenis({
-            duration: 1.1,
-            easing: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)),
-            smoothWheel: true,
-        });
+    const toastEl = document.getElementById('cfh-toast');
+    let toastTimer = null;
+    const showToast = (msg, isError = false) => {
+        if (!toastEl || !msg) return;
+        toastEl.textContent = msg;
+        toastEl.classList.remove('hidden', 'bg-ink', 'bg-accent-red');
+        toastEl.classList.add(isError ? 'bg-accent-red' : 'bg-ink');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => toastEl.classList.add('hidden'), 2600);
+    };
 
-        function raf(time) {
-            lenis.raf(time);
+    // 1. Smooth inertia scrolling (Lenis) — dynamically loaded on desktop only
+    if (!prefersReducedMotion && window.innerWidth >= 1024) {
+        import('lenis').then(({ default: Lenis }) => {
+            const lenis = new Lenis({
+                duration: 1.1,
+                easing: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)),
+                smoothWheel: true,
+            });
+
+            function raf(time) {
+                lenis.raf(time);
+                requestAnimationFrame(raf);
+            }
             requestAnimationFrame(raf);
-        }
-        requestAnimationFrame(raf);
+        });
     }
 
     // 2. Scroll reveal observer
@@ -167,9 +178,110 @@ document.addEventListener('DOMContentLoaded', () => {
         );
     }
 
-    // 6. Add to Cart icon button (AJAX POST to /cart/add)
-    const cartCountEl = document.querySelector('[data-cart-count]');
+    // 6. Add to Cart & Wishlist icon buttons
+    const cartCountEls = document.querySelectorAll('[data-cart-count]');
     const cartTotalEl = document.querySelector('[data-cart-total]');
+    const wishlistCountEls = document.querySelectorAll('[data-wishlist-count]');
+
+    const getLocalWishlist = () => {
+        try {
+            const raw = localStorage.getItem('cfh_wishlist');
+            const parsed = raw ? JSON.parse(raw) : [];
+            return Array.isArray(parsed) ? parsed.map(Number).filter((n) => n > 0) : [];
+        } catch {
+            return [];
+        }
+    };
+
+    const setLocalWishlist = (ids) => {
+        try {
+            localStorage.setItem('cfh_wishlist', JSON.stringify(ids));
+        } catch {}
+    };
+
+    const updateWishlistBtnUI = (btn, active) => {
+        const svg = btn.querySelector('svg');
+        btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+        if (svg) svg.setAttribute('fill', active ? 'currentColor' : 'none');
+        if (btn.closest('.absolute')) {
+            btn.classList.toggle('text-accent-red', active);
+            btn.classList.toggle('text-ink', !active);
+        } else {
+            btn.classList.toggle('border-accent-red', active);
+            btn.classList.toggle('text-accent-red', active);
+            btn.classList.toggle('bg-surface', active);
+            btn.classList.toggle('border-border', !active);
+            btn.classList.toggle('text-ink', !active);
+        }
+    };
+
+    const bindWishlistButtons = (root = document) => {
+        root.querySelectorAll('[data-wishlist-toggle]').forEach((btn) => {
+            if (btn.dataset.boundWishlist) return;
+            btn.dataset.boundWishlist = '1';
+
+            btn.addEventListener('click', async (e) => {
+                e.preventDefault();
+                const productId = Number(btn.getAttribute('data-product-id'));
+                if (!productId) return;
+
+                btn.disabled = true;
+                try {
+                    const res = await fetch('/wishlist/toggle', {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'Accept': 'application/json',
+                            'X-CSRF-TOKEN': csrfToken,
+                        },
+                        body: JSON.stringify({ product_id: productId }),
+                    });
+
+                    if (res.ok) {
+                        const data = await res.json();
+                        wishlistCountEls.forEach((el) => { el.textContent = String(data.count); });
+                        setLocalWishlist(data.ids || []);
+                        document.querySelectorAll(`[data-wishlist-toggle][data-product-id="${productId}"]`).forEach((b) => {
+                            updateWishlistBtnUI(b, Boolean(data.wishlisted));
+                        });
+                        showToast(data.wishlisted ? 'Added to wishlist.' : 'Removed from wishlist.');
+                    }
+                } catch (err) {
+                    console.error('Wishlist error:', err);
+                    showToast('Could not update wishlist.', true);
+                } finally {
+                    btn.disabled = false;
+                }
+            });
+        });
+    };
+    bindWishlistButtons();
+
+    // Sync guest localStorage wishlist on load if present
+    const localIds = getLocalWishlist();
+    if (localIds.length > 0 && !sessionStorage.getItem('cfh_wl_synced')) {
+        sessionStorage.setItem('cfh_wl_synced', '1');
+        fetch('/wishlist/sync', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'Accept': 'application/json',
+                'X-CSRF-TOKEN': csrfToken,
+            },
+            body: JSON.stringify({ product_ids: localIds }),
+        })
+            .then((r) => (r.ok ? r.json() : null))
+            .then((data) => {
+                if (!data) return;
+                wishlistCountEls.forEach((el) => { el.textContent = String(data.count); });
+                (data.ids || []).forEach((id) => {
+                    document.querySelectorAll(`[data-wishlist-toggle][data-product-id="${id}"]`).forEach((b) => {
+                        updateWishlistBtnUI(b, true);
+                    });
+                });
+            })
+            .catch(() => {});
+    }
 
     const bindAddToCartButtons = (root = document) => {
         root.querySelectorAll('[data-add-to-cart]').forEach((btn) => {
@@ -178,11 +290,13 @@ document.addEventListener('DOMContentLoaded', () => {
 
             btn.addEventListener('click', async (e) => {
                 e.preventDefault();
+                if (btn.disabled) return;
                 const productId = btn.getAttribute('data-product-id');
                 const size = btn.getAttribute('data-size') || 'M';
 
                 if (!productId) return;
 
+                btn.disabled = true;
                 try {
                     const res = await fetch('/cart/add', {
                         method: 'POST',
@@ -199,15 +313,21 @@ document.addEventListener('DOMContentLoaded', () => {
                         }),
                     });
 
+                    const data = await res.json().catch(() => ({}));
                     if (res.ok) {
-                        const data = await res.json();
-                        if (cartCountEl) cartCountEl.textContent = String(data.cart_count);
+                        cartCountEls.forEach((el) => { el.textContent = String(data.cart_count); });
                         if (cartTotalEl) cartTotalEl.textContent = `Rs. ${data.cart_total}`;
                         btn.classList.add('bg-ink', 'text-white');
                         setTimeout(() => btn.classList.remove('bg-ink', 'text-white'), 900);
+                        showToast(data.message || 'Added to cart.');
+                    } else {
+                        showToast(data.message || 'Unable to add item to cart.', true);
                     }
                 } catch (err) {
                     console.error('Cart error:', err);
+                    showToast('Network error adding to cart.', true);
+                } finally {
+                    btn.disabled = false;
                 }
             });
         });
@@ -241,208 +361,14 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     });
 
-    // 9. Shop page dynamic AJAX filtering & mobile filter drawer
-    const shopGrid = document.getElementById('shop-grid');
-    const shopCountEl = document.querySelector('[data-shop-count]');
-    const mobileFilterDrawer = document.querySelector('[data-mobile-filter-drawer]');
+    // 9. Shop page dynamic AJAX filtering (code-split)
+    if (document.getElementById('shop-grid') || document.querySelector('[data-open-mobile-filters]')) {
+        import('./shop').then(({ initShop }) => initShop({ bindAddToCartButtons, bindWishlistButtons }));
+    }
 
-    document.querySelectorAll('[data-open-mobile-filters]').forEach((btn) => {
-        btn.addEventListener('click', () => mobileFilterDrawer?.classList.remove('hidden'));
-    });
-    document.querySelectorAll('[data-close-mobile-filters]').forEach((btn) => {
-        btn.addEventListener('click', () => mobileFilterDrawer?.classList.add('hidden'));
-    });
-
-    const applyShopFilters = async (form) => {
-        if (!shopGrid || !form) return;
-        const formData = new FormData(form);
-        const params = new URLSearchParams();
-        for (const [key, val] of formData.entries()) {
-            if (String(val).trim() !== '') {
-                params.set(key, String(val));
-            }
-        }
-
-        const cleanUrl = `${form.action}${params.toString() ? '?' + params.toString() : ''}`;
-        params.set('partial', '1');
-        const fetchUrl = `${form.action}?${params.toString()}`;
-
-        try {
-            const res = await fetch(fetchUrl, { headers: { 'Accept': 'application/json' } });
-            if (res.ok) {
-                const data = await res.json();
-                shopGrid.innerHTML = data.html;
-                if (shopCountEl) shopCountEl.textContent = String(data.total);
-                window.history.replaceState({}, '', cleanUrl);
-                bindAddToCartButtons(shopGrid);
-            }
-        } catch (err) {
-            console.error('Filter error:', err);
-        }
-    };
-
-    document.querySelectorAll('[data-shop-filter-form]').forEach((form) => {
-        form.addEventListener('change', () => applyShopFilters(form));
-        form.addEventListener('submit', (e) => {
-            e.preventDefault();
-            applyShopFilters(form);
-        });
-    });
-
-    document.querySelector('[data-shop-sort]')?.addEventListener('change', () => {
-        const desktopForm = document.getElementById('shop-desktop-filters');
-        if (desktopForm) applyShopFilters(desktopForm);
-    });
-
-    // 10. Standalone Customisation Page: Product selection, Gender-based Measurements & Size Guide
-    const customPageForm = document.querySelector('[data-custom-page-form]');
-    if (customPageForm) {
-        const isMl = document.documentElement.lang === 'ml';
-        const measurementConfigs = {
-            women: {
-                dress: [
-                    { key: 'bust', label: isMl ? 'ബസ്റ്റ് (Bust)' : 'Bust', placeholder: '34' },
-                    { key: 'waist', label: isMl ? 'വെയ്സ്റ്റ് (Waist)' : 'Waist', placeholder: '28' },
-                    { key: 'hip', label: isMl ? 'ഹിപ് (Hip)' : 'Hip', placeholder: '37' },
-                    { key: 'shoulder', label: isMl ? 'ഷോൾഡർ (Shoulder)' : 'Shoulder', placeholder: '14.5' },
-                    { key: 'sleeve_length', label: isMl ? 'സ്ലീവ് നീളം' : 'Sleeve Length', placeholder: '22' },
-                    { key: 'dress_length', label: isMl ? 'ഡ്രസ് നീളം' : 'Dress Length', placeholder: '38' },
-                ],
-                leggings: [
-                    { key: 'waist', label: isMl ? 'വെയ്സ്റ്റ് (Waist)' : 'Waist', placeholder: '28' },
-                    { key: 'hip', label: isMl ? 'ഹിപ് (Hip)' : 'Hip', placeholder: '38' },
-                    { key: 'inseam', label: isMl ? 'ഇൻസീം (Inseam)' : 'Inseam', placeholder: '28' },
-                    { key: 'outseam', label: isMl ? 'ഔട്ട്സീം (Outseam)' : 'Outseam', placeholder: '39' },
-                ],
-                default: [
-                    { key: 'bust', label: isMl ? 'ബസ്റ്റ് (Bust)' : 'Bust', placeholder: '34' },
-                    { key: 'waist', label: isMl ? 'വെയ്സ്റ്റ് (Waist)' : 'Waist', placeholder: '28' },
-                    { key: 'hip', label: isMl ? 'ഹിപ് (Hip)' : 'Hip', placeholder: '37' },
-                    { key: 'shoulder', label: isMl ? 'ഷോൾഡർ (Shoulder)' : 'Shoulder', placeholder: '14.5' },
-                    { key: 'sleeve_length', label: isMl ? 'സ്ലീവ് നീളം' : 'Sleeve Length', placeholder: '22' },
-                ],
-            },
-            men: {
-                trousers: [
-                    { key: 'waist', label: isMl ? 'വെയ്സ്റ്റ് (Waist)' : 'Waist', placeholder: '32' },
-                    { key: 'hip', label: isMl ? 'ഹിപ് (Hip)' : 'Hip', placeholder: '39' },
-                    { key: 'inseam', label: isMl ? 'ഇൻസീം (Inseam)' : 'Inseam', placeholder: '31' },
-                    { key: 'outseam', label: isMl ? 'ഔട്ട്സീം (Outseam)' : 'Outseam', placeholder: '41' },
-                ],
-                default: [
-                    { key: 'chest', label: isMl ? 'ചെസ്റ്റ് (Chest)' : 'Chest', placeholder: '40' },
-                    { key: 'shoulder', label: isMl ? 'ഷോൾഡർ (Shoulder)' : 'Shoulder', placeholder: '17.5' },
-                    { key: 'waist', label: isMl ? 'വെയ്സ്റ്റ് (Waist)' : 'Waist', placeholder: '32' },
-                    { key: 'hip', label: isMl ? 'ഹിപ് (Hip)' : 'Hip', placeholder: '39' },
-                    { key: 'sleeve_length', label: isMl ? 'സ്ലീവ് നീളം' : 'Sleeve Length', placeholder: '24.5' },
-                    { key: 'shirt_length', label: isMl ? 'ഷർട്ട് നീളം' : 'Shirt Length', placeholder: '29' },
-                ],
-            },
-        };
-
-        const gridEl = document.getElementById('cp-measurements-grid');
-        const genderInput = document.getElementById('cp-gender');
-        const garmentInput = document.getElementById('cp-garment');
-
-        const getUnit = () => document.querySelector('input[name="measurement_unit"]:checked')?.value || 'in';
-
-        const renderMeasurementFields = () => {
-            if (!gridEl) return;
-            const gender = genderInput?.value === 'women' ? 'women' : 'men';
-            const garment = garmentInput?.value || 'default';
-            const unit = getUnit();
-            const group = measurementConfigs[gender];
-            const fields = group[garment] || group.default;
-
-            gridEl.innerHTML = fields.map((f) => {
-                const sample = unit === 'cm' ? Math.round(parseFloat(f.placeholder) * 2.54) : f.placeholder;
-                return `
-                    <div>
-                        <label class="block text-xs font-medium text-ink">${f.label} (${unit}) *</label>
-                        <input
-                            type="number"
-                            step="0.1"
-                            min="1"
-                            max="300"
-                            name="measurements[${f.key}]"
-                            placeholder="${sample}"
-                            required
-                            class="mt-1 w-full border border-border bg-canvas px-3 py-2 text-xs text-ink focus:border-ink focus:outline-none"
-                        >
-                    </div>
-                `;
-            }).join('');
-        };
-
-        renderMeasurementFields();
-
-        document.querySelectorAll('input[name="measurement_unit"]').forEach((radio) => {
-            radio.addEventListener('change', renderMeasurementFields);
-        });
-
-        const pickButtons = document.querySelectorAll('[data-custom-pick-product]');
-        const genderFilterBtns = document.querySelectorAll('[data-custom-gender-filter]');
-
-        genderFilterBtns.forEach((btn) => {
-            btn.addEventListener('click', () => {
-                const filter = btn.getAttribute('data-custom-gender-filter');
-                genderFilterBtns.forEach((b) => {
-                    b.classList.remove('border-ink', 'bg-ink', 'text-white');
-                    b.classList.add('border-border', 'bg-canvas', 'text-ink');
-                });
-                btn.classList.remove('border-border', 'bg-canvas', 'text-ink');
-                btn.classList.add('border-ink', 'bg-ink', 'text-white');
-
-                pickButtons.forEach((card) => {
-                    const cardGender = card.getAttribute('data-gender');
-                    const show = filter === 'all' || cardGender === filter || (cardGender === 'unisex' && filter !== 'women');
-                    card.classList.toggle('hidden', !show);
-                });
-            });
-        });
-
-        pickButtons.forEach((card) => {
-            card.addEventListener('click', () => {
-                pickButtons.forEach((c) => {
-                    c.classList.remove('border-ink', 'ring-1', 'ring-ink', 'bg-surface/50');
-                    c.classList.add('border-border', 'bg-canvas');
-                    c.querySelector('[data-selected-badge]')?.remove();
-                });
-
-                card.classList.remove('border-border', 'bg-canvas');
-                card.classList.add('border-ink', 'ring-1', 'ring-ink', 'bg-surface/50');
-
-                document.getElementById('cp-product-id').value = card.dataset.id;
-                document.getElementById('cp-gender').value = card.dataset.gender;
-                document.getElementById('cp-garment').value = card.dataset.garment;
-                document.getElementById('cp-preview-img').src = card.dataset.image;
-                document.getElementById('cp-preview-title').textContent = card.dataset.title;
-                document.getElementById('cp-preview-desc').textContent = card.dataset.description;
-                document.getElementById('cp-base-price').textContent = card.dataset.price;
-                document.getElementById('cp-fee-price').textContent = `Rs. ${parseFloat(card.dataset.fee || '0').toFixed(2)}`;
-
-                // Update available sizes
-                const sizes = JSON.parse(card.dataset.sizes || '["XS","S","M","L","XL","XXL"]');
-                if (!sizes.includes('Custom Fit')) sizes.push('Custom Fit');
-                const sizeList = document.getElementById('cp-size-list');
-                if (sizeList) {
-                    sizeList.innerHTML = sizes.map((sz, idx) => `
-                        <label class="cursor-pointer">
-                            <input type="radio" name="size" value="${sz}" class="peer sr-only" ${idx === 0 ? 'checked' : ''} required>
-                            <span class="inline-block border border-border px-3.5 py-2 text-xs font-semibold text-ink peer-checked:border-ink peer-checked:bg-ink peer-checked:text-white">${sz}</span>
-                        </label>
-                    `).join('');
-                }
-
-                renderMeasurementFields();
-                customPageForm.scrollIntoView({ behavior: prefersReducedMotion ? 'auto' : 'smooth', block: 'start' });
-            });
-        });
-
-        // Size guide modal
-        const sizeModal = document.querySelector('[data-size-guide-modal]');
-        document.querySelectorAll('[data-open-size-guide]').forEach((b) => b.addEventListener('click', () => sizeModal?.classList.remove('hidden')));
-        document.querySelectorAll('[data-close-size-guide]').forEach((b) => b.addEventListener('click', () => sizeModal?.classList.add('hidden')));
+    // 10. Standalone Customisation Page (code-split)
+    if (document.querySelector('[data-custom-page-form]')) {
+        import('./customisation').then(({ initCustomisation }) => initCustomisation(prefersReducedMotion));
     }
 
     // Mobile horizontal nav: slow auto-scroll with manual swipe/drag left & right
@@ -551,5 +477,280 @@ document.addEventListener('DOMContentLoaded', () => {
             };
             requestAnimationFrame(step);
         }
+    }
+
+    // 13. Category / Subcategory Smooth Accordion
+    document.querySelectorAll('[data-cat-expand]').forEach((btn) => {
+        btn.addEventListener('click', (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            const item = btn.closest('[data-cat-item]');
+            const panel = item?.querySelector('[data-cat-panel]');
+            const icon = btn.querySelector('svg');
+            if (!panel) return;
+
+            const isOpen = panel.classList.toggle('is-open');
+            btn.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+            icon?.classList.toggle('rotate-90', isOpen);
+            icon?.classList.toggle('text-accent-red', isOpen);
+        });
+    });
+
+    // 14. Entry Auth Modal (Google / Login & Sign Up / Guest)
+    const authModal = document.querySelector('[data-auth-modal]');
+    if (authModal) {
+        const choicesEl = authModal.querySelector('[data-auth-choices]');
+        const formsWrapEl = authModal.querySelector('[data-auth-forms]');
+        const errorBoxEl = authModal.querySelector('[data-auth-error]');
+        const loginForm = authModal.querySelector('[data-auth-form="login"]');
+        const registerForm = authModal.querySelector('[data-auth-form="register"]');
+        const tabBtns = authModal.querySelectorAll('[data-auth-tab]');
+
+        const showAuthError = (msg) => {
+            if (!errorBoxEl) return;
+            errorBoxEl.textContent = msg;
+            errorBoxEl.classList.remove('hidden');
+        };
+        const clearAuthError = () => errorBoxEl?.classList.add('hidden');
+
+        const openAuthModal = () => {
+            clearAuthError();
+            authModal.classList.remove('hidden');
+            authModal.classList.add('flex');
+        };
+
+        const closeAuthModal = (persistDismiss = true) => {
+            authModal.classList.add('hidden');
+            authModal.classList.remove('flex');
+            if (persistDismiss) {
+                fetch('/auth/dismiss-modal', {
+                    method: 'POST',
+                    headers: { 'X-CSRF-TOKEN': csrfToken, 'Accept': 'application/json' },
+                }).catch(() => {});
+            }
+        };
+
+        const switchAuthTab = (tab) => {
+            clearAuthError();
+            choicesEl?.classList.add('hidden');
+            formsWrapEl?.classList.remove('hidden');
+            loginForm?.classList.toggle('hidden', tab !== 'login');
+            registerForm?.classList.toggle('hidden', tab !== 'register');
+            tabBtns.forEach((b) => {
+                const active = b.getAttribute('data-auth-tab') === tab;
+                b.classList.toggle('border-accent-red', active);
+                b.classList.toggle('text-accent-red', active);
+                b.classList.toggle('border-transparent', !active);
+                b.classList.toggle('text-ink-muted', !active);
+            });
+        };
+
+        if (authModal.getAttribute('data-auto-open') === '1') {
+            setTimeout(openAuthModal, 350);
+        }
+
+        document.querySelectorAll('[data-open-auth-modal]').forEach((btn) => {
+            btn.addEventListener('click', (e) => {
+                e.preventDefault();
+                choicesEl?.classList.remove('hidden');
+                formsWrapEl?.classList.add('hidden');
+                openAuthModal();
+            });
+        });
+
+        authModal.querySelectorAll('[data-close-auth-modal]').forEach((btn) => {
+            btn.addEventListener('click', () => closeAuthModal(true));
+        });
+
+        authModal.querySelector('[data-show-auth-form]')?.addEventListener('click', () => switchAuthTab('login'));
+        tabBtns.forEach((b) => b.addEventListener('click', () => switchAuthTab(b.getAttribute('data-auth-tab'))));
+        authModal.querySelector('[data-auth-back]')?.addEventListener('click', () => {
+            clearAuthError();
+            formsWrapEl?.classList.add('hidden');
+            choicesEl?.classList.remove('hidden');
+        });
+
+        authModal.querySelector('[data-continue-guest]')?.addEventListener('click', async () => {
+            try {
+                await fetch('/auth/guest', {
+                    method: 'POST',
+                    headers: { 'X-CSRF-TOKEN': csrfToken, 'Accept': 'application/json' },
+                });
+            } catch {}
+            closeAuthModal(false);
+            showToast('Browsing as Guest.');
+        });
+
+        [loginForm, registerForm].forEach((form) => {
+            form?.addEventListener('submit', async (e) => {
+                e.preventDefault();
+                clearAuthError();
+                const submitBtn = form.querySelector('button[type="submit"]');
+                const origText = submitBtn?.textContent;
+                if (submitBtn) {
+                    submitBtn.disabled = true;
+                    submitBtn.textContent = 'Please wait...';
+                }
+
+                const payload = Object.fromEntries(new FormData(form).entries());
+                payload.guest_wishlist = getLocalWishlist();
+
+                try {
+                    const res = await fetch(form.action, {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'Accept': 'application/json',
+                            'X-CSRF-TOKEN': csrfToken,
+                        },
+                        body: JSON.stringify(payload),
+                    });
+
+                    const data = await res.json().catch(() => ({}));
+                    if (res.ok) {
+                        localStorage.removeItem('cfh_wishlist');
+                        window.location.reload();
+                    } else {
+                        const firstErr = data.errors ? Object.values(data.errors).flat()[0] : null;
+                        showAuthError(firstErr || data.message || 'Authentication failed.');
+                    }
+                } catch {
+                    showAuthError('Network error. Please try again.');
+                } finally {
+                    if (submitBtn) {
+                        submitBtn.disabled = false;
+                        submitBtn.textContent = origText;
+                    }
+                }
+            });
+        });
+    }
+
+    // 15. Account Address Inline Edit Toggle
+    document.querySelectorAll('[data-toggle-edit-address]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+            const id = btn.getAttribute('data-toggle-edit-address');
+            const form = document.querySelector(`[data-edit-address-form="${id}"]`);
+            form?.classList.toggle('hidden');
+        });
+    });
+
+    // 16. Best For Your Categories — auto-scroll + left/right arrows + touch/drag + stop/play
+    const catStrip = document.querySelector('[data-cat-strip]');
+    if (catStrip) {
+        const prevBtn = document.querySelector('[data-cat-strip-prev]');
+        const nextBtn = document.querySelector('[data-cat-strip-next]');
+        const toggleBtn = document.querySelector('[data-cat-strip-toggle]');
+        const pauseIcon = toggleBtn?.querySelector('[data-cat-pause-icon]');
+        const playIcon = toggleBtn?.querySelector('[data-cat-play-icon]');
+        const toggleLabel = toggleBtn?.querySelector('[data-cat-toggle-label]');
+
+        let userStopped = prefersReducedMotion;
+        let isHoveredOrTouching = false;
+        let isDragging = false;
+        let hasDragged = false;
+        let startX = 0;
+        let startScrollLeft = 0;
+        let resumeTimer = null;
+        let accum = 0;
+        let lastTs = performance.now();
+
+        const wrapStrip = () => {
+            const half = catStrip.scrollWidth / 2;
+            if (half <= 0) return;
+            if (catStrip.scrollLeft >= half) catStrip.scrollLeft -= half;
+            else if (catStrip.scrollLeft <= 0) catStrip.scrollLeft += half;
+        };
+
+        const pauseTemporarily = (ms = 1800) => {
+            isHoveredOrTouching = true;
+            clearTimeout(resumeTimer);
+            resumeTimer = setTimeout(() => {
+                isHoveredOrTouching = false;
+            }, ms);
+        };
+
+        const syncToggleUI = () => {
+            toggleBtn?.setAttribute('aria-pressed', userStopped ? 'true' : 'false');
+            pauseIcon?.classList.toggle('hidden', userStopped);
+            playIcon?.classList.toggle('hidden', !userStopped);
+            if (toggleLabel) toggleLabel.textContent = userStopped ? 'Play' : 'Pause';
+        };
+        syncToggleUI();
+
+        toggleBtn?.addEventListener('click', () => {
+            userStopped = !userStopped;
+            syncToggleUI();
+        });
+
+        const slideBy = (dir) => {
+            pauseTemporarily(2200);
+            wrapStrip();
+            const stepPx = window.innerWidth >= 1024 ? 360 : 240;
+            catStrip.scrollBy({ left: dir * stepPx, behavior: prefersReducedMotion ? 'auto' : 'smooth' });
+        };
+
+        prevBtn?.addEventListener('click', () => slideBy(-1));
+        nextBtn?.addEventListener('click', () => slideBy(1));
+
+        catStrip.addEventListener('touchstart', () => {
+            isHoveredOrTouching = true;
+            clearTimeout(resumeTimer);
+        }, { passive: true });
+        catStrip.addEventListener('touchend', () => {
+            wrapStrip();
+            pauseTemporarily(1800);
+        }, { passive: true });
+        catStrip.addEventListener('mouseenter', () => {
+            isHoveredOrTouching = true;
+            clearTimeout(resumeTimer);
+        });
+        catStrip.addEventListener('mouseleave', () => {
+            if (!isDragging) pauseTemporarily(600);
+        });
+
+        catStrip.addEventListener('pointerdown', (e) => {
+            if (e.pointerType === 'touch') return;
+            isDragging = true;
+            hasDragged = false;
+            startX = e.clientX;
+            startScrollLeft = catStrip.scrollLeft;
+            isHoveredOrTouching = true;
+            clearTimeout(resumeTimer);
+        });
+        window.addEventListener('pointermove', (e) => {
+            if (!isDragging) return;
+            const dx = e.clientX - startX;
+            if (Math.abs(dx) > 5) hasDragged = true;
+            catStrip.scrollLeft = startScrollLeft - dx;
+            wrapStrip();
+        });
+        window.addEventListener('pointerup', () => {
+            if (!isDragging) return;
+            isDragging = false;
+            pauseTemporarily(1600);
+        });
+        catStrip.addEventListener('click', (e) => {
+            if (hasDragged) {
+                e.preventDefault();
+                hasDragged = false;
+            }
+        });
+
+        const tick = (now) => {
+            const dt = Math.min(0.05, (now - lastTs) / 1000);
+            lastTs = now;
+            if (!userStopped && !isHoveredOrTouching && !isDragging && catStrip.offsetParent !== null) {
+                accum += 28 * dt;
+                if (accum >= 1) {
+                    const px = Math.floor(accum);
+                    accum -= px;
+                    catStrip.scrollLeft += px;
+                    wrapStrip();
+                }
+            }
+            requestAnimationFrame(tick);
+        };
+        requestAnimationFrame(tick);
     }
 });

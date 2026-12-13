@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Product;
+use App\Support\CartService;
 use App\Support\StorefrontContent;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -14,13 +15,14 @@ class CartController extends Controller
     public function index(Request $request): View
     {
         $content = StorefrontContent::load();
-        $cart = array_values($request->session()->get('cart', []));
-        $subtotal = array_sum(array_map(fn ($item) => ($item['unit_price'] + ($item['customization_fee'] ?? 0)) * $item['quantity'], $cart));
+        $cartMap = CartService::getCart($request);
+        $cart = array_values($cartMap);
+        $summary = CartService::summary($cartMap);
 
         return view('cart.index', [
             'content' => $content,
             'cart' => $cart,
-            'subtotal' => $subtotal,
+            'subtotal' => $summary['subtotal'],
         ]);
     }
 
@@ -51,6 +53,13 @@ class CartController extends Controller
         $validated = $request->validate($rules);
 
         $product = Product::findOrFail($validated['product_id']);
+        if (!$product->in_stock || $product->stock < 1) {
+            if ($request->expectsJson()) {
+                return response()->json(['message' => 'This product is currently out of stock.'], 422);
+            }
+            return back()->with('cart_error', 'This product is currently out of stock.');
+        }
+
         $size = $validated['size'] ?? ($product->sizes[0] ?? 'M');
         $qty = (int) ($validated['quantity'] ?? 1);
 
@@ -76,42 +85,27 @@ class CartController extends Controller
             $customizationFee = (float) $product->customization_fee;
         }
 
-        // Unique key includes customization payload so different measurements never merge
-        $lineKey = md5($product->id . '|' . $size . '|' . ($isCustomized ? json_encode($customization) : 'standard'));
-
-        $cart = $request->session()->get('cart', []);
-
-        if (isset($cart[$lineKey])) {
-            $cart[$lineKey]['quantity'] += $qty;
-        } else {
-            $cart[$lineKey] = [
-                'line_key' => $lineKey,
-                'product_id' => $product->id,
-                'slug' => $product->slug,
-                'name' => $product->localizedName(),
-                'image' => $product->image,
-                'size' => $size,
-                'quantity' => $qty,
-                'unit_price' => (float) $product->price,
-                'customization_fee' => $customizationFee,
-                'is_customized' => $isCustomized,
-                'customization' => $customization,
-            ];
+        $result = CartService::addItem($request, $product, $size, $qty, $isCustomized, $customization, $customizationFee);
+        if (isset($result['error'])) {
+            if ($request->expectsJson()) {
+                return response()->json(['message' => $result['error']], 422);
+            }
+            return back()->with('cart_error', $result['error']);
         }
-
-        $request->session()->put('cart', $cart);
 
         if (($validated['action'] ?? 'cart') === 'buy_now') {
             return redirect()->route('checkout.index');
         }
 
-        if ($request->expectsJson()) {
-            $count = array_sum(array_column($cart, 'quantity'));
-            $total = array_sum(array_map(fn ($i) => ($i['unit_price'] + ($i['customization_fee'] ?? 0)) * $i['quantity'], $cart));
+        $summary = CartService::summary($result['cart']);
 
+        if ($request->expectsJson()) {
             return response()->json([
-                'cart_count' => $count,
-                'cart_total' => number_format($total, 2, '.', ''),
+                'cart_count' => $summary['count'],
+                'cart_total' => number_format($summary['subtotal'], 2, '.', ''),
+                'message' => app()->getLocale() === 'ml'
+                    ? 'ഉൽപ്പന്നം കാർട്ടിലേക്ക് ചേർത്തു!'
+                    : 'Item added to your cart.',
             ]);
         }
 
@@ -120,29 +114,47 @@ class CartController extends Controller
             : 'Item added to your cart.');
     }
 
-    public function update(Request $request): RedirectResponse
+    public function update(Request $request): RedirectResponse|JsonResponse
     {
         $validated = $request->validate([
             'line_key' => ['required', 'string'],
             'quantity' => ['required', 'integer', 'min:1', 'max:20'],
         ]);
 
-        $cart = $request->session()->get('cart', []);
-        if (isset($cart[$validated['line_key']])) {
-            $cart[$validated['line_key']]['quantity'] = (int) $validated['quantity'];
-            $request->session()->put('cart', $cart);
+        $result = CartService::updateQuantity($request, $validated['line_key'], (int) $validated['quantity']);
+
+        if ($request->expectsJson()) {
+            $summary = CartService::summary($result['cart']);
+            return response()->json([
+                'cart_count' => $summary['count'],
+                'subtotal' => number_format($summary['subtotal'], 2, '.', ''),
+                'shipping' => number_format($summary['subtotal'] >= 130 ? 0 : 20, 2, '.', ''),
+                'total' => number_format($summary['subtotal'] + ($summary['subtotal'] >= 130 ? 0 : 20), 2, '.', ''),
+                'capped' => $result['capped'] ?? false,
+                'error' => $result['error'] ?? null,
+            ]);
+        }
+
+        if (isset($result['error'])) {
+            return redirect()->route('cart.index')->with('cart_error', $result['error']);
         }
 
         return redirect()->route('cart.index');
     }
 
-    public function remove(Request $request): RedirectResponse
+    public function remove(Request $request): RedirectResponse|JsonResponse
     {
         $lineKey = (string) $request->input('line_key');
-        $cart = $request->session()->get('cart', []);
-        unset($cart[$lineKey]);
-        $request->session()->put('cart', $cart);
+        $cart = CartService::remove($request, $lineKey);
 
-        return redirect()->route('cart.index');
+        if ($request->expectsJson()) {
+            $summary = CartService::summary($cart);
+            return response()->json([
+                'cart_count' => $summary['count'],
+                'subtotal' => number_format($summary['subtotal'], 2, '.', ''),
+            ]);
+        }
+
+        return redirect()->route('cart.index')->with('cart_success', 'Item removed from your cart.');
     }
 }

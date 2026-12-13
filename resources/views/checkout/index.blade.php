@@ -29,32 +29,32 @@
                 <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
                     <div>
                         <label class="block text-xs font-semibold text-ink">{{ $isMl ? 'മുഴുവൻ പേര് *' : 'Full Name *' }}</label>
-                        <input type="text" name="customer_name" value="{{ old('customer_name') }}" required class="mt-1.5 w-full border border-border px-3 py-2.5 text-xs text-ink focus:border-ink focus:outline-none">
+                        <input type="text" name="customer_name" value="{{ old('customer_name', $defaultAddress->recipient_name ?? $user->name ?? '') }}" required class="mt-1.5 w-full border border-border px-3 py-2.5 text-xs text-ink focus:border-ink focus:outline-none">
                     </div>
                     <div>
                         <label class="block text-xs font-semibold text-ink">{{ $isMl ? 'ഇമെയിൽ *' : 'Email *' }}</label>
-                        <input type="email" name="customer_email" value="{{ old('customer_email') }}" required class="mt-1.5 w-full border border-border px-3 py-2.5 text-xs text-ink focus:border-ink focus:outline-none">
+                        <input type="email" name="customer_email" value="{{ old('customer_email', $user->email ?? '') }}" required class="mt-1.5 w-full border border-border px-3 py-2.5 text-xs text-ink focus:border-ink focus:outline-none">
                     </div>
                 </div>
 
                 <div class="grid grid-cols-1 gap-4 sm:grid-cols-3">
                     <div>
                         <label class="block text-xs font-semibold text-ink">{{ $isMl ? 'ഫോൺ നമ്പർ *' : 'Phone *' }}</label>
-                        <input type="text" name="customer_phone" value="{{ old('customer_phone') }}" required class="mt-1.5 w-full border border-border px-3 py-2.5 text-xs text-ink focus:border-ink focus:outline-none">
+                        <input type="text" name="customer_phone" value="{{ old('customer_phone', $defaultAddress->phone ?? $user->phone ?? '') }}" required class="mt-1.5 w-full border border-border px-3 py-2.5 text-xs text-ink focus:border-ink focus:outline-none">
                     </div>
                     <div>
                         <label class="block text-xs font-semibold text-ink">{{ $isMl ? 'നഗരം *' : 'City *' }}</label>
-                        <input type="text" name="city" value="{{ old('city') }}" required class="mt-1.5 w-full border border-border px-3 py-2.5 text-xs text-ink focus:border-ink focus:outline-none">
+                        <input type="text" name="city" value="{{ old('city', $defaultAddress->city ?? '') }}" required class="mt-1.5 w-full border border-border px-3 py-2.5 text-xs text-ink focus:border-ink focus:outline-none">
                     </div>
                     <div>
                         <label class="block text-xs font-semibold text-ink">{{ $isMl ? 'പിൻ കോഡ് *' : 'Postal Code *' }}</label>
-                        <input type="text" name="postal_code" value="{{ old('postal_code') }}" required class="mt-1.5 w-full border border-border px-3 py-2.5 text-xs text-ink focus:border-ink focus:outline-none">
+                        <input type="text" name="postal_code" value="{{ old('postal_code', $defaultAddress->postal_code ?? '') }}" required class="mt-1.5 w-full border border-border px-3 py-2.5 text-xs text-ink focus:border-ink focus:outline-none">
                     </div>
                 </div>
 
                 <div>
                     <label class="block text-xs font-semibold text-ink">{{ $isMl ? 'വിലാസം *' : 'Street Address *' }}</label>
-                    <textarea name="shipping_address" rows="2" required class="mt-1.5 w-full border border-border px-3 py-2.5 text-xs text-ink focus:border-ink focus:outline-none">{{ old('shipping_address') }}</textarea>
+                    <textarea name="shipping_address" rows="2" required class="mt-1.5 w-full border border-border px-3 py-2.5 text-xs text-ink focus:border-ink focus:outline-none">{{ old('shipping_address', $defaultAddress->address_line ?? '') }}</textarea>
                 </div>
 
                 <div class="border-t border-border pt-4">

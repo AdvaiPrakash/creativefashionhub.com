@@ -1,16 +1,19 @@
 @props(['product', 'ui' => []])
-@php($productUrl = !empty($product['slug']) ? route('shop.show', $product['slug']) : '#best-sellers')
+@php($productQuery = request('category') ? ['category' => request('category')] : [])
+@php($productUrl = !empty($product['slug']) ? route('shop.show', array_merge(['slug' => $product['slug']], $productQuery)) : '#best-sellers')
 @php($customUrl = !empty($product['slug']) ? route('customisation.index', ['product' => $product['slug']]) : route('customisation.index'))
+@php($isWishlisted = !empty($product['id']) && in_array((int) $product['id'], $wishlistIds ?? [], true))
+@php($inStock = ($product['in_stock'] ?? true) && (($product['stock'] ?? 1) > 0))
 
 <article class="group flex h-full flex-col bg-canvas">
     <div class="relative aspect-[3/4] w-full overflow-hidden bg-surface">
         <a href="{{ $productUrl }}" class="block h-full w-full">
-            <img
-                src="{{ $product['image'] }}"
-                alt="{{ $product['title'] }}"
-                loading="lazy"
+            <x-picture
+                :src="$product['image']"
+                :alt="$product['title']"
+                sizes="(max-width: 640px) 240px, 400px"
                 class="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
-            >
+            />
         </a>
 
         {{-- Top-left badges --}}
@@ -25,12 +28,24 @@
                     {{ $product['badge'] }}
                 </span>
             @endif
+            @if (!$inStock)
+                <span class="inline-block bg-accent-red px-1.5 py-0.5 text-[10px] font-semibold tracking-wider text-white uppercase sm:px-2 sm:text-[12px]">
+                    Out of Stock
+                </span>
+            @endif
         </div>
 
         {{-- Top-right quick action icons (wishlist / add to cart / customise scissors) --}}
         <div class="absolute top-2.5 right-2.5 z-10 flex flex-col gap-1.5 sm:top-3 sm:right-3">
-            <button type="button" aria-label="Add to wishlist" class="flex h-6 w-6 items-center justify-center bg-white/90 text-ink shadow-xs transition hover:bg-ink hover:text-white sm:h-7 sm:w-7 cursor-pointer">
-                <svg class="h-3 w-3 sm:h-3.5 sm:w-3.5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>
+            <button
+                type="button"
+                data-wishlist-toggle
+                data-product-id="{{ $product['id'] ?? '' }}"
+                aria-pressed="{{ $isWishlisted ? 'true' : 'false' }}"
+                aria-label="{{ $isWishlisted ? 'Remove from wishlist' : 'Add to wishlist' }}"
+                class="flex h-6 w-6 items-center justify-center bg-white/90 shadow-xs transition sm:h-7 sm:w-7 cursor-pointer {{ $isWishlisted ? 'text-accent-red' : 'text-ink hover:bg-ink hover:text-white' }}"
+            >
+                <svg class="h-3 w-3 sm:h-3.5 sm:w-3.5" fill="{{ $isWishlisted ? 'currentColor' : 'none' }}" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>
             </button>
 
             <button
@@ -39,9 +54,10 @@
                 data-product-id="{{ $product['id'] ?? '' }}"
                 data-size="{{ $product['sizes'][0] ?? 'M' }}"
                 data-price="{{ $product['numeric_price'] ?? 0 }}"
-                aria-label="Quick add to cart"
-                title="Add to cart"
-                class="flex h-6 w-6 items-center justify-center bg-white/90 text-ink shadow-xs transition hover:bg-ink hover:text-white sm:h-7 sm:w-7 cursor-pointer"
+                @if (!$inStock) disabled @endif
+                aria-label="{{ $inStock ? 'Quick add to cart' : 'Out of stock' }}"
+                title="{{ $inStock ? 'Add to cart' : 'Out of stock' }}"
+                class="flex h-6 w-6 items-center justify-center bg-white/90 shadow-xs transition sm:h-7 sm:w-7 {{ $inStock ? 'text-ink hover:bg-ink hover:text-white cursor-pointer' : 'text-ink-subtle opacity-50 cursor-not-allowed' }}"
             >
                 <svg class="h-3 w-3 sm:h-3.5 sm:w-3.5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/></svg>
             </button>
@@ -72,7 +88,7 @@
                 <span class="text-ink-subtle">:</span>
                 <span data-cd-secs>00</span><span class="text-ink-subtle">s</span>
             </div>
-        @elseif (!empty($product['id']))
+        @elseif (!empty($product['id']) && $inStock)
             {{-- Quick Buy hover button --}}
             <form action="{{ route('cart.add') }}" method="POST" class="absolute inset-x-3 bottom-3 translate-y-2 opacity-0 transition-all duration-200 group-hover:translate-y-0 group-hover:opacity-100">
                 @csrf

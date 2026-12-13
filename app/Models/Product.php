@@ -119,6 +119,7 @@ class Product extends Model
             'numeric_price' => (float) $this->price,
             'sizes' => $this->sizes ?? ['S', 'M', 'L', 'XL'],
             'in_stock' => $this->in_stock,
+            'stock' => $this->stock,
             'is_customizable' => $this->is_customizable,
             'customization_fee' => (float) $this->customization_fee,
         ];

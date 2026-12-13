@@ -6,34 +6,52 @@
         <h3 class="text-xs font-semibold tracking-wider text-ink uppercase">
             {{ $isMl ? 'കാറ്റഗറികൾ' : 'Categories' }}
         </h3>
-        <ul class="mt-3 space-y-1.5 text-xs">
+        @php($currentCatSlug = request('category'))
+        <ul class="mt-3 space-y-1 text-xs">
             <li>
-                <label class="flex cursor-pointer items-center gap-2 text-ink-muted hover:text-ink">
-                    <input type="radio" name="category" value="" class="accent-ink" @checked(!request('category'))>
-                    <span class="{{ !request('category') ? 'font-semibold text-ink' : '' }}">
-                        {{ $isMl ? 'എല്ലാ കാറ്റഗറികളും' : 'All Categories' }}
-                    </span>
+                <label class="cat-nav-link flex cursor-pointer items-center gap-2 rounded-xs px-2 py-1.5 transition-colors {{ !$currentCatSlug ? 'bg-surface font-semibold text-accent-red' : 'text-ink-muted hover:bg-surface hover:text-accent-red' }}">
+                    <input type="radio" name="category" value="" class="accent-accent-red" @checked(!$currentCatSlug)>
+                    <span>{{ $isMl ? 'എല്ലാ കാറ്റഗറികളും' : 'All Categories' }}</span>
                 </label>
             </li>
             @foreach ($categories as $cat)
-                <li>
-                    <label class="flex cursor-pointer items-center gap-2 text-ink-muted hover:text-ink">
-                        <input type="radio" name="category" value="{{ $cat->slug }}" class="accent-ink" @checked(request('category') === $cat->slug)>
-                        <span class="{{ request('category') === $cat->slug ? 'font-semibold text-ink' : '' }}">
-                            {{ $cat->localizedName() }}
-                        </span>
-                    </label>
-                    @if ($cat->children->isNotEmpty())
-                        <ul class="mt-1 ml-5 space-y-1 border-l border-border pl-2.5 text-[14px]">
-                            @foreach ($cat->children as $child)
-                                <li>
-                                    <label class="flex cursor-pointer items-center gap-2 text-ink-muted hover:text-ink">
-                                        <input type="radio" name="subcategory" value="{{ $child->name }}" class="accent-ink" @checked(request('subcategory') === $child->name)>
-                                        <span>{{ $child->localizedName() }}</span>
-                                    </label>
-                                </li>
-                            @endforeach
-                        </ul>
+                @php($hasChildren = $cat->children->isNotEmpty())
+                @php($isChildActive = $hasChildren && $cat->children->contains(fn ($c) => $c->slug === $currentCatSlug))
+                @php($isParentHighlighted = $currentCatSlug === $cat->slug || $isChildActive)
+                <li data-cat-item>
+                    <div class="flex items-center justify-between rounded-xs transition-colors {{ $isParentHighlighted ? 'bg-surface font-semibold text-accent-red' : 'text-ink-muted hover:bg-surface hover:text-accent-red' }}">
+                        <label class="cat-nav-link flex flex-1 cursor-pointer items-center gap-2 px-2 py-1.5">
+                            <input type="radio" name="category" value="{{ $cat->slug }}" class="accent-accent-red" @checked($currentCatSlug === $cat->slug)>
+                            <span>{{ $cat->localizedName() }}</span>
+                        </label>
+                        @if ($hasChildren)
+                            <button
+                                type="button"
+                                data-cat-expand
+                                aria-expanded="{{ $isChildActive ? 'true' : 'false' }}"
+                                aria-label="Toggle {{ $cat->localizedName() }} subcategories"
+                                class="cat-expand-btn shrink-0 px-2 py-1.5 text-ink-subtle transition-colors hover:text-accent-red cursor-pointer"
+                            >
+                                <svg class="h-3.5 w-3.5 transition-transform duration-200 {{ $isChildActive ? 'rotate-90 text-accent-red' : '' }}" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="m9 18 6-6-6-6"/></svg>
+                            </button>
+                        @endif
+                    </div>
+                    @if ($hasChildren)
+                        <div data-cat-panel class="cat-accordion-panel {{ $isChildActive ? 'is-open' : '' }}">
+                            <div class="cat-accordion-inner">
+                                <ul class="mt-1 ml-4 space-y-0.5 border-l border-border pl-2.5 text-[13px]">
+                                    @foreach ($cat->children as $child)
+                                        @php($isSubActive = $currentCatSlug === $child->slug)
+                                        <li>
+                                            <label class="cat-nav-link flex cursor-pointer items-center gap-2 rounded-xs px-2 py-1 transition-colors {{ $isSubActive ? 'border-l-2 border-accent-red -ml-[11px] pl-[17px] bg-surface font-semibold text-accent-red' : 'text-ink-muted hover:bg-surface hover:text-accent-red' }}">
+                                                <input type="radio" name="category" value="{{ $child->slug }}" class="accent-accent-red" @checked($isSubActive)>
+                                                <span>{{ $child->localizedName() }}</span>
+                                            </label>
+                                        </li>
+                                    @endforeach
+                                </ul>
+                            </div>
+                        </div>
                     @endif
                 </li>
             @endforeach

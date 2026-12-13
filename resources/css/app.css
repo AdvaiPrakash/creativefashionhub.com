@@ -114,3 +114,27 @@ html[lang="ml"] {
 .no-scrollbar::-webkit-scrollbar {
     display: none;
 }
+
+/* Smooth category/subcategory accordion */
+.cat-accordion-panel {
+    display: grid;
+    grid-template-rows: 0fr;
+    transition: grid-template-rows 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.cat-accordion-panel.is-open {
+    grid-template-rows: 1fr;
+}
+
+.cat-accordion-inner {
+    overflow: hidden;
+}
+
+/* Touch / tap active feedback on mobile */
+@media (hover: none) {
+    .cat-nav-link:active,
+    .cat-expand-btn:active {
+        background-color: var(--color-surface);
+        color: var(--color-accent-red);
+    }
+}

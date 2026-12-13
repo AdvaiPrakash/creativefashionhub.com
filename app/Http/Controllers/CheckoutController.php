@@ -4,9 +4,12 @@ namespace App\Http\Controllers;
 
 use App\Models\Order;
 use App\Models\OrderItem;
+use App\Models\Product;
+use App\Support\CartService;
 use App\Support\StorefrontContent;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\View\View;
@@ -15,14 +18,19 @@ class CheckoutController extends Controller
 {
     public function index(Request $request): View|RedirectResponse
     {
-        $cart = array_values($request->session()->get('cart', []));
+        $cartMap = CartService::getCart($request);
+        $cart = array_values($cartMap);
         if (empty($cart)) {
             return redirect()->route('cart.index');
         }
 
         $content = StorefrontContent::load();
-        $subtotal = array_sum(array_map(fn ($item) => ($item['unit_price'] + ($item['customization_fee'] ?? 0)) * $item['quantity'], $cart));
+        $summary = CartService::summary($cartMap);
+        $subtotal = $summary['subtotal'];
         $shippingFee = $subtotal >= 130 ? 0.00 : 20.00;
+
+        $user = Auth::user();
+        $defaultAddress = $user?->addresses()->where('is_default', true)->first() ?? $user?->addresses()->first();
 
         return view('checkout.index', [
             'content' => $content,
@@ -30,14 +38,28 @@ class CheckoutController extends Controller
             'subtotal' => $subtotal,
             'shippingFee' => $shippingFee,
             'total' => $subtotal + $shippingFee,
+            'user' => $user,
+            'defaultAddress' => $defaultAddress,
         ]);
     }
 
     public function store(Request $request): RedirectResponse
     {
-        $cart = array_values($request->session()->get('cart', []));
+        $cartMap = CartService::getCart($request);
+        $cart = array_values($cartMap);
         if (empty($cart)) {
             return redirect()->route('cart.index');
+        }
+
+        // Verify stock availability before placing order
+        foreach ($cart as $item) {
+            $product = Product::find($item['product_id']);
+            if (!$product || !$product->in_stock || $product->stock < $item['quantity']) {
+                return redirect()->route('cart.index')->with(
+                    'cart_error',
+                    ($item['name'] ?? 'Product') . ' does not have enough stock available.'
+                );
+            }
         }
 
         $validated = $request->validate([
@@ -50,12 +72,14 @@ class CheckoutController extends Controller
             'payment_method' => ['required', 'string', 'in:cod,card,upi'],
         ]);
 
-        $subtotal = array_sum(array_map(fn ($item) => ($item['unit_price'] + ($item['customization_fee'] ?? 0)) * $item['quantity'], $cart));
+        $summary = CartService::summary($cartMap);
+        $subtotal = $summary['subtotal'];
         $shippingFee = $subtotal >= 130 ? 0.00 : 20.00;
         $total = $subtotal + $shippingFee;
 
         $order = DB::transaction(function () use ($validated, $cart, $subtotal, $shippingFee, $total) {
             $order = Order::create([
+                'user_id' => Auth::id(),
                 'order_number' => 'CFH-' . strtoupper(Str::random(8)),
                 'customer_name' => $validated['customer_name'],
                 'customer_email' => $validated['customer_email'],
@@ -88,12 +112,21 @@ class CheckoutController extends Controller
                     'is_customized' => (bool) ($item['is_customized'] ?? false),
                     'customization_details' => $item['customization'] ?? null,
                 ]);
+
+                $product = Product::find($item['product_id']);
+                if ($product) {
+                    $newStock = max(0, (int) $product->stock - (int) $item['quantity']);
+                    $product->update([
+                        'stock' => $newStock,
+                        'in_stock' => $newStock > 0,
+                    ]);
+                }
             }
 
             return $order;
         });
 
-        $request->session()->forget('cart');
+        CartService::clear($request);
 
         return redirect()->route('checkout.confirmation', $order->order_number);
     }

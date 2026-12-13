@@ -6,13 +6,23 @@
         <div class="flex flex-col justify-between gap-4 border-b border-border pb-6 sm:flex-row sm:items-end">
             <div>
                 <p class="text-[13px] font-semibold tracking-[0.18em] text-ink-muted uppercase">
-                    <a href="{{ route('landing.index') }}" class="hover:text-ink">{{ $isMl ? 'ഹോം' : 'Home' }}</a>
+                    <a href="{{ route('landing.index') }}" class="hover:text-accent-red">{{ $isMl ? 'ഹോം' : 'Home' }}</a>
                     <span class="mx-1.5">/</span>
-                    <span class="text-ink">{{ $isMl ? 'ഷോപ്പ്' : 'Shop' }}</span>
+                    <a href="{{ route('shop.index') }}" class="{{ empty($activeCategory) ? 'text-ink' : 'hover:text-accent-red' }}">{{ $isMl ? 'ഷോപ്പ്' : 'Shop' }}</a>
+                    @if (!empty($activeParentCategory) && (!isset($activeCategory) || $activeParentCategory->id !== $activeCategory->id))
+                        <span class="mx-1.5">/</span>
+                        <a href="{{ route('shop.index', ['category' => $activeParentCategory->slug]) }}" class="hover:text-accent-red">{{ $activeParentCategory->localizedName() }}</a>
+                    @endif
+                    @if (!empty($activeCategory))
+                        <span class="mx-1.5">/</span>
+                        <span class="text-accent-red">{{ $activeCategory->localizedName() }}</span>
+                    @endif
                 </p>
-                <h1 class="mt-2 font-display text-2xl font-medium text-ink sm:text-3xl">
+                <h1 data-shop-heading class="mt-2 font-display text-2xl font-medium text-ink sm:text-3xl">
                     @if (request('q'))
                         {{ $isMl ? 'തിരയൽ ഫലങ്ങൾ:' : 'Search Results for' }} "{{ request('q') }}"
+                    @elseif (!empty($activeCategory))
+                        {{ $activeCategory->localizedName() }}
                     @else
                         {{ $isMl ? 'എല്ലാ ഉൽപ്പന്നങ്ങളും' : 'All Products' }}
                     @endif

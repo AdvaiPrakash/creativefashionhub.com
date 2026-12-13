@@ -64,7 +64,7 @@ return [
 
     'NAV' => [
         ['label' => 'HOME', 'url' => '/', 'has_dropdown' => false],
-        ['label' => 'UNIFORMS', 'url' => '/#uniforms', 'has_dropdown' => false],
+        ['label' => 'UNIFORMS', 'url' => '/uniforms', 'has_dropdown' => false],
         ['label' => 'SHOP', 'url' => '/shop', 'has_dropdown' => true],
         ['label' => 'WOMEN', 'url' => '/shop?gender=women', 'has_dropdown' => false],
         ['label' => 'MEN', 'url' => '/shop?gender=men', 'has_dropdown' => false],
@@ -75,7 +75,7 @@ return [
     'SIDEBAR_CATEGORIES' => [
         'total_badge' => '99',
         'primary' => [
-            ['label' => 'Uniforms', 'url' => '/#uniforms', 'has_children' => true, 'badge' => null, 'badge_color' => null],
+            ['label' => 'Uniforms', 'url' => '/uniforms', 'has_children' => true, 'badge' => null, 'badge_color' => null],
             ['label' => 'Men', 'url' => '#categories', 'has_children' => true, 'badge' => null, 'badge_color' => null],
             ['label' => 'Women', 'url' => '#categories', 'has_children' => true, 'badge' => null, 'badge_color' => null],
             ['label' => 'Kids', 'url' => '#categories', 'has_children' => false, 'badge' => null, 'badge_color' => null],
@@ -101,31 +101,31 @@ return [
     'HERO_SLIDES' => [
         [
             'eyebrow' => 'CUSTOM & INSTITUTIONAL UNIFORMS',
-            'title' => 'Tailored Uniforms for Every Team',
+            'title' => 'Custom Uniforms for Every Team',
             'cta_label' => 'Explore Uniforms',
-            'cta_url' => '#uniforms',
+            'cta_url' => '/uniforms',
             'image' => '/images/hero/uniforms-hero.jpg',
             'alt' => 'Custom and institutional uniforms collection',
         ],
         [
-            'eyebrow' => 'NEW SEASON EDIT',
-            'title' => 'Minimalist Layers for Modern Living',
-            'cta_label' => 'Explore Edit',
+            'eyebrow' => 'SIGNATURE FORMAL WEAR',
+            'title' => 'Sharp Formals for Modern Living',
+            'cta_label' => 'Explore Formals',
             'cta_url' => '#featured-products',
             'image' => '/images/hero/slide-2.jpg',
-            'alt' => 'Minimalist layered outerwear collection',
+            'alt' => 'Sharp navy formal shirt and modern menswear collection',
         ],
         [
             'eyebrow' => 'LIMITED CAPSULE',
-            'title' => 'Tailored Outerwear & Urban Essentials',
+            'title' => 'Layered Outerwear & Urban Staples',
             'cta_label' => 'Shop Now',
             'cta_url' => '#last-deals',
             'image' => '/images/hero/slide-3.jpg',
-            'alt' => 'Tailored outerwear urban essentials',
+            'alt' => 'Layered outerwear urban essentials',
         ],
         [
             'eyebrow' => "WOMEN'S SIGNATURE EDIT",
-            'title' => 'Effortless Satin & Evening Staples',
+            'title' => 'Effortless Satin & Evening Looks',
             'cta_label' => 'Shop Women',
             'cta_url' => '/shop?category=women',
             'image' => '/images/hero/slide-4.jpg',
@@ -249,8 +249,8 @@ return [
         'expiry_prefix' => 'Limited time offer. The deal will expires on',
         'expiry_date' => 'June 10, 2026',
         'expiry_suffix' => 'HURRY UP!',
-        'image' => '/images/promos/deal-of-week.jpg',
-        'alt' => 'Roland Grand White short checkered T-shirt editorial',
+        'image' => '/images/promos/deal-of-week-bg.jpg',
+        'alt' => 'ACTION Grand White short checkered T-shirt editorial',
     ],
 
     'FEATURED_PRODUCTS' => [
@@ -329,7 +329,7 @@ return [
         'title' => 'Best for your categories',
         'subtitle' => '23 categories belonging to a total of 34,592 products',
         'items' => [
-            ['name' => 'Uniforms', 'image' => '/images/categories/uniforms.jpg', 'url' => '#uniforms'],
+            ['name' => 'Uniforms', 'image' => '/images/categories/uniforms.jpg', 'url' => '/uniforms'],
             ['name' => 'Men', 'image' => '/images/categories/men.jpg', 'url' => '#best-sellers'],
             ['name' => 'Women', 'image' => '/images/categories/women.jpg', 'url' => '#best-sellers'],
             ['name' => 'Bags', 'image' => '/images/categories/bags.jpg', 'url' => '#featured-products'],
@@ -398,17 +398,17 @@ return [
         'items' => [
             [
                 'quote' => 'The fabric weight and stitching exceeded my expectations. Fits true to size and arrived in two days.',
-                'author' => 'Teresa Holland',
+                'author' => 'Janaki S',
                 'rating' => 5,
             ],
             [
                 'quote' => 'Clean tailoring and super comfortable layering pieces. Easily my favorite online fashion store this year.',
-                'author' => 'Scarlett Edwards',
+                'author' => 'Liya',
                 'rating' => 5,
             ],
             [
                 'quote' => 'Ordered the puffer jacket and sweatpants — both look even better in person and hold their shape after washing.',
-                'author' => 'Marcus Vance',
+                'author' => 'Devika',
                 'rating' => 5,
             ],
         ],

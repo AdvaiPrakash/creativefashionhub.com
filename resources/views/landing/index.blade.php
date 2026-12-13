@@ -1,3 +1,7 @@
+@push('head')
+    <link rel="preload" as="image" type="image/webp" imagesrcset="/images/hero/uniforms-hero-sm.webp 480w, /images/hero/uniforms-hero.webp 900w" imagesizes="(max-width: 640px) 480px, 1200px" fetchpriority="high">
+@endpush
+
 <x-site-shell :content="$content">
     {{-- 1. Hero & Category Sidebar --}}
     <x-hero :sidebar="$content['SIDEBAR_CATEGORIES']" :slides="$content['HERO_SLIDES']" :ui="$content['UI'] ?? []" />
@@ -9,61 +13,52 @@
             <span class="text-xs text-ink-muted">{{ $content['CATEGORIES_STRIP']['subtitle'] }}</span>
         </x-reveal>
 
-        <div class="mt-6 grid grid-cols-3 gap-3 sm:gap-4 lg:grid-cols-7">
-            @foreach ($content['CATEGORIES_STRIP']['items'] as $cat)
-                <x-reveal :delay="$loop->index * 45">
-                    <a href="{{ $cat['url'] }}" class="group relative block text-center">
-                        <div class="relative aspect-[4/5] overflow-hidden bg-surface">
-                            <img src="{{ $cat['image'] }}" alt="{{ $cat['name'] }}" class="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105">
-                            @if (!empty($cat['badge']))
-                                <span class="absolute top-2 left-2 bg-accent-red px-1.5 py-0.5 text-[10px] font-bold tracking-wider text-white uppercase">
-                                    {{ $cat['badge'] }}
-                                </span>
-                            @endif
-                        </div>
-                        <span class="mt-2.5 block text-xs font-medium text-ink group-hover:text-accent-red">{{ $cat['name'] }}</span>
-                    </a>
-                </x-reveal>
-            @endforeach
-        </div>
-    </section>
+        <div class="relative mt-6">
+            <button
+                type="button"
+                data-cat-strip-prev
+                aria-label="Scroll categories left"
+                class="absolute top-[42%] left-0 z-10 -translate-y-1/2 bg-white/80 p-1.5 text-ink-subtle transition hover:text-ink lg:-left-10 lg:bg-transparent cursor-pointer"
+            >
+                <svg class="h-8 w-8" fill="none" stroke="currentColor" stroke-width="1.6" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="m15 18-6-6 6-6"/></svg>
+            </button>
 
-    {{-- 3. 3-Card Promo Bento Grid 1 --}}
-    <section class="mx-auto max-w-7xl px-4 pb-14 sm:px-6 lg:px-8">
-        @php($bento1 = $content['PROMO_BENTO_1'])
-        <div class="grid grid-cols-1 gap-5 lg:grid-cols-2">
-            {{-- Large Left Card --}}
-            <x-reveal class="group relative overflow-hidden bg-surface min-h-[380px] lg:min-h-[460px]">
-                <img src="{{ $bento1['featured']['image'] }}" alt="{{ $bento1['featured']['alt'] }}" class="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105">
-                <div class="absolute inset-0 bg-gradient-to-t from-black/35 via-transparent to-transparent"></div>
-                <div class="absolute top-8 left-8 max-w-xs">
-                    <span class="text-[13px] font-semibold tracking-widest text-ink-muted uppercase">{{ $bento1['featured']['eyebrow'] }}</span>
-                    <h2 class="mt-2 font-display text-2xl leading-tight font-medium text-ink sm:text-3xl">{{ $bento1['featured']['title'] }}</h2>
-                    <p class="mt-2 text-xs leading-relaxed text-ink-muted">{{ $bento1['featured']['description'] }}</p>
-                    <a href="{{ $bento1['featured']['url'] }}" class="mt-4 inline-flex items-center gap-1.5 text-xs font-semibold text-ink hover:text-accent-red">
-                        {{ $bento1['featured']['cta'] }}
-                        <svg class="h-3.5 w-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 12h14m-7-7 7 7-7 7"/></svg>
-                    </a>
-                </div>
-            </x-reveal>
-
-            {{-- Stacked Right Cards --}}
-            <div class="grid grid-cols-1 gap-5">
-                @foreach ([$bento1['top_right'], $bento1['bottom_right']] as $card)
-                    <x-reveal :delay="$loop->index * 80" class="group relative overflow-hidden bg-surface min-h-[218px]">
-                        <img src="{{ $card['image'] }}" alt="{{ $card['alt'] }}" class="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105">
-                        <div class="absolute inset-y-0 left-0 flex max-w-xs flex-col justify-center p-8">
-                            <span class="text-[13px] font-semibold tracking-widest text-ink-muted uppercase">{{ $card['eyebrow'] }}</span>
-                            <h3 class="mt-1.5 font-display text-xl leading-snug font-medium text-ink sm:text-2xl">{{ $card['title'] }}</h3>
-                            <p class="mt-1 text-xs text-ink-muted">{{ $card['description'] }}</p>
-                            <a href="{{ $card['url'] }}" class="mt-3 inline-flex items-center gap-1.5 text-xs font-semibold text-ink hover:text-accent-red">
-                                {{ $card['cta'] }}
-                                <svg class="h-3.5 w-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 12h14m-7-7 7 7-7 7"/></svg>
+            <div
+                data-cat-strip
+                class="no-scrollbar flex gap-3 overflow-x-auto scroll-auto sm:gap-4 cursor-grab active:cursor-grabbing select-none"
+            >
+                @for ($loopSet = 0; $loopSet < 2; $loopSet++)
+                    <div class="flex shrink-0 gap-3 sm:gap-4" @if ($loopSet > 0) aria-hidden="true" @endif>
+                        @foreach ($content['CATEGORIES_STRIP']['items'] as $cat)
+                            <a
+                                href="{{ $cat['url'] }}"
+                                @if ($loopSet > 0) tabindex="-1" @endif
+                                draggable="false"
+                                class="group relative block w-[112px] shrink-0 text-center sm:w-[152px] lg:w-[188px]"
+                            >
+                                <div class="relative aspect-square overflow-hidden bg-surface">
+                                    <x-picture :src="$cat['image']" :alt="$cat['name']" sizes="(max-width: 640px) 160px, 240px" class="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105 pointer-events-none" />
+                                    @if (!empty($cat['badge']))
+                                        <span class="absolute top-2 left-2 bg-accent-red px-1.5 py-0.5 text-[10px] font-bold tracking-wider text-white uppercase">
+                                            {{ $cat['badge'] }}
+                                        </span>
+                                    @endif
+                                </div>
+                                <span class="mt-2.5 block text-xs font-medium text-ink group-hover:text-accent-red">{{ $cat['name'] }}</span>
                             </a>
-                        </div>
-                    </x-reveal>
-                @endforeach
+                        @endforeach
+                    </div>
+                @endfor
             </div>
+
+            <button
+                type="button"
+                data-cat-strip-next
+                aria-label="Scroll categories right"
+                class="absolute top-[42%] right-0 z-10 -translate-y-1/2 bg-white/80 p-1.5 text-ink-subtle transition hover:text-ink lg:-right-10 lg:bg-transparent cursor-pointer"
+            >
+                <svg class="h-8 w-8" fill="none" stroke="currentColor" stroke-width="1.6" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="m9 18 6-6-6-6"/></svg>
+            </button>
         </div>
     </section>
 
@@ -87,21 +82,35 @@
             <span class="h-1.5 w-1.5 bg-border"></span>
             <span class="h-1.5 w-1.5 bg-border"></span>
         </div>
+
+        @if (!empty($content['BRAND_LOGOS']))
+            <div class="mt-8 flex flex-wrap items-center justify-center gap-6 border-t border-border/70 pt-6 sm:gap-10">
+                @foreach ($content['BRAND_LOGOS'] as $brand)
+                    <a href="{{ route('shop.index', ['brand' => $brand['name']]) }}" title="{{ $brand['name'] }}" class="transition-opacity hover:opacity-100 opacity-80">
+                        <img
+                            src="{{ $brand['image'] }}"
+                            alt="{{ $brand['name'] }}"
+                            loading="lazy"
+                            class="h-5 w-auto max-w-[90px] object-contain mix-blend-multiply sm:h-6 sm:max-w-[110px]"
+                        >
+                    </a>
+                @endforeach
+            </div>
+        @endif
     </section>
 
-    {{-- 5. Deal of the Week Split Banner --}}
+    {{-- 5. Deal of the Week Full-Background Banner --}}
     <section class="mx-auto max-w-7xl px-4 pb-16 sm:px-6 lg:px-8">
         @php($deal = $content['DEAL_OF_THE_WEEK'])
-        <x-reveal class="grid grid-cols-1 items-center overflow-hidden bg-surface-alt lg:grid-cols-2">
-            <div class="hidden aspect-[4/3] w-full overflow-hidden lg:block lg:aspect-auto lg:h-[420px]">
-                <img src="{{ $deal['image'] }}" alt="{{ $deal['alt'] }}" class="h-full w-full object-cover">
-            </div>
-            <div class="p-6 sm:p-12 lg:p-16">
+        <x-reveal class="relative overflow-hidden bg-surface-alt lg:min-h-[420px] lg:flex lg:items-center">
+            <x-picture :src="$deal['image']" :alt="$deal['alt']" sizes="(max-width: 640px) 480px, 1280px" class="pointer-events-none absolute inset-0 h-full w-full object-cover object-[22%_top] lg:object-left" />
+            <div aria-hidden="true" class="pointer-events-none absolute inset-0 bg-gradient-to-t from-white/95 via-white/85 to-white/75 lg:hidden"></div>
+            <div class="relative z-10 w-full p-6 sm:p-12 lg:ml-auto lg:w-1/2 lg:p-16">
                 <div class="flex flex-wrap items-center gap-3">
                     <span class="text-[13px] font-semibold tracking-[0.2em] text-ink-muted uppercase">{{ $deal['eyebrow'] }}</span>
                     @if (!empty($deal['brand_logo']))
                         <span class="text-border">|</span>
-                        <img src="{{ $deal['brand_logo'] }}" alt="{{ $deal['brand'] ?? 'ACTION' }}" class="h-6 w-auto max-w-[110px] object-contain mix-blend-multiply">
+                        <x-picture :src="$deal['brand_logo']" :alt="$deal['brand'] ?? 'ACTION'" sizes="110px" class="h-6 w-auto max-w-[110px] object-contain mix-blend-multiply" />
                     @endif
                 </div>
                 <h2 class="mt-2 font-display text-2xl leading-tight font-medium text-ink sm:text-4xl">{{ $deal['title'] }}</h2>
@@ -160,7 +169,7 @@
         <div class="grid grid-cols-1 gap-5 md:grid-cols-2">
             @foreach ($content['PROMO_BENTO_2'] as $card)
                 <x-reveal :delay="$loop->index * 80" class="group relative overflow-hidden bg-surface min-h-[260px]">
-                    <img src="{{ $card['image'] }}" alt="{{ $card['alt'] }}" class="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105">
+                    <x-picture :src="$card['image']" :alt="$card['alt']" sizes="(max-width: 640px) 480px, 600px" class="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105" />
                     <div class="absolute inset-y-0 left-0 flex max-w-xs flex-col justify-center p-8">
                         <span class="text-[13px] font-semibold tracking-widest text-ink-muted uppercase">{{ $card['eyebrow'] }}</span>
                         <h3 class="mt-1.5 font-display text-2xl leading-snug font-medium text-ink">{{ $card['title'] }}</h3>
@@ -174,47 +183,6 @@
             @endforeach
         </div>
     </section>
-
-    {{-- 8b. Dedicated Uniforms Section (Important Category) --}}
-    @if (!empty($content['UNIFORMS_SECTION']))
-        @php($uniforms = $content['UNIFORMS_SECTION'])
-        <section id="uniforms" class="mx-auto max-w-7xl px-4 pb-16 sm:px-6 lg:px-8">
-            <x-reveal class="flex flex-col justify-between gap-4 border-b border-border pb-4 sm:flex-row sm:items-end">
-                <div>
-                    <span class="text-[13px] font-semibold tracking-[0.18em] text-accent-red uppercase">{{ $uniforms['eyebrow'] }}</span>
-                    <h2 class="mt-1 font-display text-2xl font-medium text-ink sm:text-3xl">{{ $uniforms['title'] }}</h2>
-                </div>
-                <div class="flex flex-col items-start gap-3 sm:items-end">
-                    <p class="max-w-lg text-xs leading-relaxed text-ink-muted sm:text-right">{{ $uniforms['subtitle'] }}</p>
-                    <a href="{{ $uniforms['cta_url'] }}" class="inline-block border border-ink bg-ink px-5 py-2 text-xs font-semibold text-white transition hover:bg-transparent hover:text-ink">
-                        {{ $uniforms['cta_label'] }}
-                    </a>
-                </div>
-            </x-reveal>
-
-            <div class="mt-8 grid grid-cols-2 gap-3 sm:gap-6 lg:grid-cols-4">
-                @foreach ($uniforms['items'] as $item)
-                    <x-reveal :delay="$loop->index * 60" class="group flex flex-col border border-border bg-canvas">
-                        <div class="relative aspect-[3/4] overflow-hidden bg-surface">
-                            <img src="{{ $item['image'] }}" alt="{{ $item['title'] }}" class="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105">
-                            @if (!empty($item['badge']))
-                                <span class="absolute top-2.5 left-2.5 px-2 py-0.5 text-[10px] font-bold tracking-wider text-white uppercase {{ $item['badge'] === 'IMPORTANT' ? 'bg-accent-red' : 'bg-ink' }}">
-                                    {{ $item['badge'] }}
-                                </span>
-                            @endif
-                        </div>
-                        <div class="flex flex-1 flex-col justify-between p-3.5 sm:p-4">
-                            <div>
-                                <h3 class="font-display text-sm font-medium text-ink group-hover:text-accent-red sm:text-base">{{ $item['title'] }}</h3>
-                                <p class="mt-1 text-[14px] leading-relaxed text-ink-muted">{{ $item['subtitle'] }}</p>
-                            </div>
-                            <span class="mt-3 block text-xs font-semibold text-ink">{{ $item['price'] }}</span>
-                        </div>
-                    </x-reveal>
-                @endforeach
-            </div>
-        </section>
-    @endif
 
     {{-- 9. Latest Buyers Reviews --}}
     <section class="mx-auto max-w-7xl px-4 pb-14 sm:px-6 lg:px-8">
@@ -279,7 +247,7 @@
                 @php($pct = round(($deal['sold'] / $total) * 100))
                 <x-reveal :delay="$loop->index * 80" class="grid grid-cols-1 gap-5 border border-border p-4 sm:grid-cols-[200px_1fr]">
                     <div class="relative aspect-[3/4] overflow-hidden bg-surface">
-                        <img src="{{ $deal['image'] }}" alt="{{ $deal['title'] }}" class="h-full w-full object-cover">
+                        <x-picture :src="$deal['image']" :alt="$deal['title']" sizes="(max-width: 640px) 240px, 400px" class="h-full w-full object-cover" />
                         <span class="absolute top-2.5 left-2.5 bg-white px-2 py-0.5 text-[14px] font-semibold text-accent-green">
                             {{ $deal['discount'] }}
                         </span>

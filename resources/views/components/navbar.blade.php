@@ -24,13 +24,13 @@
             <div class="flex flex-wrap items-center gap-4">
                 <div class="inline-flex items-center gap-2.5 text-ink">
                     <a href="{{ $site['utility']['social']['instagram'] ?? '#footer' }}" aria-label="Instagram" class="transition-opacity hover:opacity-75">
-                        <img src="/images/icons/instagram.png" alt="Instagram" class="h-3.5 w-3.5 object-contain">
+                        <x-picture src="/images/icons/instagram.png" alt="Instagram" width="14" height="14" class="h-3.5 w-3.5 object-contain" />
                     </a>
                     <a href="{{ $site['utility']['social']['facebook'] ?? '#footer' }}" aria-label="Facebook" class="transition-opacity hover:opacity-75">
-                        <img src="/images/icons/facebook.png" alt="Facebook" class="h-3.5 w-3.5 object-contain">
+                        <x-picture src="/images/icons/facebook.png" alt="Facebook" width="14" height="14" class="h-3.5 w-3.5 object-contain" />
                     </a>
                     <a href="{{ $site['utility']['social']['linkedin'] ?? '#footer' }}" aria-label="LinkedIn" class="transition-opacity hover:opacity-75">
-                        <img src="/images/icons/linkedin.png" alt="LinkedIn" class="h-3.5 w-3.5 object-contain">
+                        <x-picture src="/images/icons/linkedin.png" alt="LinkedIn" width="14" height="14" class="h-3.5 w-3.5 object-contain" />
                     </a>
                 </div>
                 <span class="hidden text-border sm:inline">|</span>
@@ -63,7 +63,7 @@
 
             {{-- Logo (centered on mobile, left on desktop) --}}
             <a href="{{ route('landing.index') }}" class="inline-flex min-w-0 items-center">
-                <img src="{{ $site['word_logo'] }}" alt="{{ $site['name'] }}" class="h-[34px] w-auto max-w-[190px] object-contain sm:max-w-none">
+                <x-picture :src="$site['word_logo']" :alt="$site['name']" :eager="true" width="190" height="34" class="h-[34px] w-auto max-w-[190px] object-contain sm:max-w-none" />
             </a>
 
             {{-- Search bar --}}
@@ -80,9 +80,15 @@
                 >
                 <select name="category" aria-label="Search Category" class="border-l border-border bg-transparent px-3 py-2 text-xs text-ink-muted focus:outline-none">
                     <option value="">{{ $ui['select_category'] ?? 'Select Category' }}</option>
-                    @foreach ($sidebar['primary'] as $cat)
-                        <option value="{{ \Illuminate\Support\Str::slug($cat['label']) }}" @selected(request('category') === \Illuminate\Support\Str::slug($cat['label']))>{{ $cat['label'] }}</option>
-                    @endforeach
+                    @if (isset($sidebarCategories) && $sidebarCategories->isNotEmpty())
+                        @foreach ($sidebarCategories as $cat)
+                            <option value="{{ $cat->slug }}" @selected(request('category') === $cat->slug)>{{ $cat->localizedName() }}</option>
+                        @endforeach
+                    @else
+                        @foreach ($sidebar['primary'] as $cat)
+                            <option value="{{ \Illuminate\Support\Str::slug($cat['label']) }}" @selected(request('category') === \Illuminate\Support\Str::slug($cat['label']))>{{ $cat['label'] }}</option>
+                        @endforeach
+                    @endif
                 </select>
                 <button type="submit" aria-label="Search" class="px-3 py-2 text-ink hover:text-accent-red cursor-pointer">
                     <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 12h14m-7-7 7 7-7 7"/></svg>
@@ -90,20 +96,69 @@
             </form>
 
             {{-- Account, Wishlist, Cart --}}
-            <div class="flex shrink-0 items-center gap-4 text-ink">
-                <a href="#footer" aria-label="Account" class="hidden hover:text-accent-red lg:inline-flex">
-                    <svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="1.6" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
-                </a>
-                <a href="#best-sellers" aria-label="Wishlist" class="relative hidden hover:text-accent-red lg:inline-flex">
+            @php($authUser = auth()->user())
+            <div class="flex shrink-0 items-center gap-3 text-ink sm:gap-4">
+                {{-- Desktop Account / Profile --}}
+                @if ($authUser)
+                    <a
+                        href="{{ route('account.index') }}"
+                        aria-label="My Account"
+                        class="hidden items-center gap-2 text-xs font-medium text-ink transition-colors hover:text-accent-red lg:inline-flex"
+                    >
+                        @if ($authUser->avatar)
+                            <img src="{{ $authUser->avatar }}" alt="{{ $authUser->firstName() }}" class="h-7 w-7 rounded-full border border-border object-cover">
+                        @else
+                            <span class="flex h-7 w-7 items-center justify-center rounded-full bg-ink text-[11px] font-semibold text-white">
+                                {{ $authUser->initials() }}
+                            </span>
+                        @endif
+                        <span>{{ $authUser->firstName() }}</span>
+                    </a>
+
+                    {{-- Mobile Avatar Only (no name) --}}
+                    <a
+                        href="{{ route('account.index') }}"
+                        aria-label="My Account"
+                        class="inline-flex items-center lg:hidden"
+                    >
+                        @if ($authUser->avatar)
+                            <img src="{{ $authUser->avatar }}" alt="Account" class="h-6 w-6 rounded-full border border-border object-cover">
+                        @else
+                            <span class="flex h-6 w-6 items-center justify-center rounded-full bg-ink text-[10px] font-semibold text-white">
+                                {{ $authUser->initials() }}
+                            </span>
+                        @endif
+                    </a>
+                @else
+                    <button
+                        type="button"
+                        data-open-auth-modal
+                        aria-label="Sign in or Guest options"
+                        class="hidden items-center gap-1.5 text-xs font-medium text-ink transition-colors hover:text-accent-red lg:inline-flex cursor-pointer"
+                    >
+                        <svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="1.6" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+                        <span>{{ session('cfh_guest_mode') ? 'Guest' : 'Sign In' }}</span>
+                    </button>
+
+                    {{-- Mobile Guest Icon Only --}}
+                    <button
+                        type="button"
+                        data-open-auth-modal
+                        aria-label="Sign in"
+                        class="inline-flex h-6 w-6 items-center justify-center rounded-full border border-border text-ink lg:hidden cursor-pointer"
+                    >
+                        <svg class="h-3.5 w-3.5" fill="none" stroke="currentColor" stroke-width="1.6" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+                    </button>
+                @endif
+
+                <a href="{{ route('wishlist.index') }}" aria-label="Wishlist" class="relative inline-flex hover:text-accent-red">
                     <svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="1.6" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>
-                    <span class="absolute -top-1.5 -right-2 flex h-4 w-4 items-center justify-center bg-accent-red text-[11px] font-semibold text-white">0</span>
+                    <span data-wishlist-count class="absolute -top-1.5 -right-2 flex h-4 min-w-[16px] items-center justify-center bg-accent-red px-1 text-[11px] font-semibold text-white">{{ $wishlistCount ?? 0 }}</span>
                 </a>
-                <a href="{{ route('cart.index') }}" aria-label="Shopping Cart" class="flex items-center gap-1.5 whitespace-nowrap hover:text-accent-red sm:gap-2">
-                    <span data-cart-total class="whitespace-nowrap text-xs font-semibold">Rs. {{ number_format($cartTotal ?? 0, 2) }}</span>
-                    <div class="relative">
-                        <svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="1.6" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>
-                        <span data-cart-count class="absolute -top-1.5 -right-2 flex h-4 w-4 items-center justify-center bg-accent-red text-[11px] font-semibold text-white">{{ $cartCount ?? 0 }}</span>
-                    </div>
+
+                <a href="{{ route('cart.index') }}" aria-label="Shopping Cart" class="relative inline-flex items-center hover:text-accent-red">
+                    <svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="1.6" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>
+                    <span data-cart-count class="absolute -top-1.5 -right-2 flex h-4 min-w-[16px] items-center justify-center bg-accent-red px-1 text-[11px] font-semibold text-white">{{ $cartCount ?? 0 }}</span>
                 </a>
             </div>
         </div>

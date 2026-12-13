@@ -78,8 +78,8 @@
             <div class="grid grid-cols-1 gap-8 sm:grid-cols-2 lg:grid-cols-6">
                 <div class="lg:col-span-2">
                     <a href="{{ route('landing.index') }}" class="inline-flex items-center gap-2.5">
-                        <img src="{{ $site['icon_logo'] }}" alt="" class="h-8 w-8 object-contain">
-                        <img src="{{ $site['word_logo'] }}" alt="{{ $site['name'] }}" class="h-6 w-auto object-contain">
+                        <x-picture :src="$site['icon_logo']" alt="" width="32" height="32" class="h-8 w-8 object-contain" />
+                        <x-picture :src="$site['word_logo']" :alt="$site['name']" width="150" height="24" class="h-6 w-auto object-contain" />
                     </a>
                     <p class="mt-3 max-w-xs text-xs leading-relaxed text-ink-muted">
                         {{ $footer['about'] }}

@@ -11,34 +11,12 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Anek+Malayalam:wght@400..700&family=Jost:ital,wght@0,300..700;1,300..700&display=swap" rel="stylesheet">
+    @stack('head')
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
-<body class="overflow-x-hidden text-ink antialiased selection:bg-ink selection:text-white">
-    <div id="vanta-topology-bg" aria-hidden="true" class="pointer-events-none fixed inset-0 z-0 opacity-[0.04]"></div>
+<body class="overflow-x-clip text-ink antialiased selection:bg-ink selection:text-white">
     <div class="relative z-10">
         {{ $slot }}
     </div>
-
-    <script src="https://cdn.jsdelivr.net/npm/p5@1.4.0/lib/p5.min.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/vanta@latest/dist/vanta.topology.min.js"></script>
-    <script>
-        document.addEventListener('DOMContentLoaded', function () {
-            if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-            if (typeof VANTA !== 'undefined' && VANTA.TOPOLOGY) {
-                VANTA.TOPOLOGY({
-                    el: '#vanta-topology-bg',
-                    mouseControls: true,
-                    touchControls: true,
-                    gyroControls: false,
-                    minHeight: 200.00,
-                    minWidth: 200.00,
-                    scale: 1.00,
-                    scaleMobile: 1.00,
-                    backgroundColor: 0xffffff,
-                    color: 0xf97316
-                });
-            }
-        });
-    </script>
 </body>
 </html>
